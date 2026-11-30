@@ -227,6 +227,16 @@ export const works = [
     status: '站内新作',
   },
   {
+    id: 'pelican-in-motion',
+    title: '鹈鹕骑行记',
+    eyebrow: '创意编程 · SVG 动画',
+    href: '/works/pelican-in-motion/',
+    image: '/works/pelican-in-motion/cover.webp',
+    summary: '红围巾鹈鹕骑过海岸。镜头从复古海报般的侧视全景转向斜视，再推近同步转动的踏板、曲柄和链条。',
+    tags: ['SVG', '循环动画', '复古海报'],
+    status: '18 秒循环',
+  },
+  {
     id: 'seaside-delivery',
     title: '海岸慢递',
     eyebrow: 'WebGPU · 微缩世界',

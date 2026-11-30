@@ -4,6 +4,7 @@ import { research, historyProject } from '../data/research';
 const urls = [
   ['/', 'weekly', '1.0'],
   ['/works/', 'weekly', '0.9'],
+  ['/works/pelican-in-motion/', 'monthly', '0.8'],
   ['/podcasts/don-quixote/', 'monthly', '0.8'],
   ['/films/japan-sea-war/', 'monthly', '0.8'],
   ['/films/babylon-tower/', 'monthly', '0.8'],

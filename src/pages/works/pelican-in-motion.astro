@@ -1,0 +1,70 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+
+const folder = '/works/pelican-in-motion/';
+const animation = folder + 'pelican-in-motion.svg';
+const description = '鹈鹕骑过一张复古海报。侧视、斜视和曲柄特写在十八秒内连成一圈，踏板、链条和车轮随同一套传动关系转动。';
+---
+<BaseLayout current="works" title="鹈鹕骑行记 · 劳伦斯实验室" description={description} image={folder + 'cover.webp'}>
+  <main id="content" class="page pelican-work">
+    <header class="page-title">
+      <h1>鹈鹕骑行记</h1>
+      <p>创意编程 · 18 秒 SVG 循环动画</p>
+    </header>
+
+    <figure class="pelican-frame">
+      <img src={animation} width="1280" height="850" alt="复古海报中的鹈鹕系着朱红围巾骑车沿海岸前行。镜头转向自行车，并推近旋转的踏板和链条。"/>
+      <figcaption>
+        <p>镜头沿着车轮转到斜侧，再推近曲柄。双脚跟住相差半圈的踏板，链条和车轮按齿比联动。</p>
+        <nav aria-label="作品链接">
+          <a href={animation} download="鹈鹕骑行记.svg">下载 SVG</a>
+          <a href="/works/#code">返回作品目录</a>
+        </nav>
+      </figcaption>
+    </figure>
+  </main>
+</BaseLayout>
+
+<style>
+  .pelican-work {
+    max-width: 1160px;
+  }
+
+  .pelican-frame {
+    margin: 0 0 64px;
+  }
+
+  .pelican-frame img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 1px solid #a28e69;
+    border-radius: 6px;
+    background: #f2e7cc;
+  }
+
+  .pelican-frame figcaption {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    column-gap: 1.5rem;
+    row-gap: .75rem;
+    margin-top: 1rem;
+    font-size: .9rem;
+  }
+
+  .pelican-frame p {
+    margin: 0;
+  }
+
+  .pelican-frame nav {
+    display: flex;
+    gap: 1.25rem;
+  }
+
+  .pelican-frame a {
+    text-decoration: underline;
+    text-underline-offset: .22em;
+  }
+</style>
