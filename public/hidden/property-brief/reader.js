@@ -71,7 +71,7 @@ async function chooseEdition(day) {
     button.addEventListener('click',() => showSection(i)); byId('chapters').append(button);
   });
   showSection(0); byId('status').hidden = true; byId('reader').hidden = false;
-  document.title = '不动产投行线索日报 · '+day+' · 数字殿堂';
+  document.title = byId('reader').querySelector('h1').textContent+' · '+day+' · 数字殿堂';
 }
 const types = {pdf:'application/pdf',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'};
 async function download(kind) {
@@ -81,7 +81,7 @@ async function download(kind) {
   try {
     const bytes = await readFile(day+'-'+kind);
     const url = URL.createObjectURL(new Blob([bytes],{type:types[kind]}));
-    const a = node('a'); a.href = url; a.download = day+'-沪苏浙皖不动产投行线索日报.'+kind;
+    const a = node('a'); a.href = url; a.download = day+'-'+byId('reader').querySelector('h1').textContent+'.'+kind;
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url),60000);
   } catch {
