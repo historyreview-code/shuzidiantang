@@ -6,6 +6,7 @@ const urls = [
   ['/works/', 'weekly', '0.9'],
   ['/works/pelican-in-motion/', 'monthly', '0.8'],
   ['/podcasts/don-quixote/', 'monthly', '0.8'],
+  ['/films/sisyphus-two-versions/', 'monthly', '0.8'],
   ['/films/japan-sea-war/', 'monthly', '0.8'],
   ['/films/babylon-tower/', 'monthly', '0.8'],
   ['/films/single-bit-error/', 'monthly', '0.8'],
