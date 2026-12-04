@@ -1,0 +1,169 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+
+const base = '/films/sisyphus-two-versions';
+const stamp = '?v=20261204';
+
+const versions = [
+  {
+    key: 'A',
+    id: 'recut',
+    name: '重剪版',
+    style: '希腊黑绘陶瓶 · 平面图形',
+    src: `${base}/recut-1080p.mp4${stamp}`,
+    poster: `${base}/poster-recut.webp`,
+    meta: '50 秒 · 1080p · 30 帧',
+    line: '原画一帧不动，只重排时间。',
+    note: '保留黑绘陶瓶的橙底、黑色山体与回纹饰框，把 76 秒的循环拆成十一拍，用 0.70 到 1.70 倍的速度重新呼吸一遍；配巴赫《大提琴组曲一号》前奏曲，石头脱手落在乐句最静的那一拍。',
+  },
+  {
+    key: 'B',
+    id: 'codex',
+    name: '手绘版',
+    style: '手绘插画 · 土黄与砖红',
+    src: `${base}/codex-1080p.mp4${stamp}`,
+    poster: `${base}/poster-codex.webp`,
+    meta: '60 秒 · 1080p · 24 帧',
+    line: '同一神话，换一支笔重新画。',
+    note: '土黄的天、砖红的日轮、带颗粒质感的石头与赤膊的推石人；以题卡开篇，用较长的镜头跟着他上山、看石头落下、再走回山脚。',
+  },
+];
+
+const rows = [
+  { label: '画法', a: '黑绘陶瓶的平面图形：橙底、纯黑剪影、希腊回纹饰框', b: '手绘插画：土黄与砖红、颗粒笔触、红色日轮' },
+  { label: '时间', a: '50 秒，十一拍变速重排，接缝处时间连续', b: '60 秒，单线推进，镜头停留更长' },
+  { label: '声音', a: '巴赫《大提琴组曲一号》前奏曲，收在原曲终止式', b: '自带音轨' },
+  { label: '叙事', a: '夜、黎明、登山、脱手、空山、下山、再一次', b: '题卡、推石、滚落、走回，环回起点' },
+];
+---
+<BaseLayout
+  current="works"
+  title="西西弗斯 · 同一个神话，两种画法 — 劳伦斯实验室"
+  description="同一支西西弗斯：一版是希腊黑绘陶瓶的平面图形，重定时剪辑配巴赫；一版是手绘插画，土黄砖红、红日与颗粒石头。两版并排放映。"
+  image={`${base}/poster-recut.webp`}
+>
+  <main id="content" class="page film-page">
+    <header class="page-title">
+      <span class="kicker">影像作品 · 同一神话的两种画法</span>
+      <h1>西西弗斯 <span class="title-divider">/</span> 永劫回归</h1>
+      <p>诸神罚他把石头推上山。<br />石头到了山顶，便滚回山脚。</p>
+      <div class="film-meta"><span>2026.12.04</span><span>两版并置</span><span>1080p · 有声</span></div>
+    </header>
+
+    <section class="pair" aria-label="两版西西弗斯并排放映">
+      {versions.map((v) => (
+        <article class="panel" id={`panel-${v.id}`}>
+          <div class="panel-head">
+            <span class="panel-key">{v.key}</span>
+            <div>
+              <h2>{v.name}</h2>
+              <span class="panel-style">{v.style}</span>
+            </div>
+          </div>
+          <div class="screening">
+            <video
+              id={`player-${v.id}`}
+              controls
+              playsinline
+              preload="metadata"
+              poster={v.poster}
+              src={v.src}
+              data-video={v.id}
+              aria-label={`播放西西弗斯 ${v.name}，${v.meta}`}
+              aria-describedby={`note-${v.id}`}
+            ></video>
+            <p class="playback-error" id={`error-${v.id}`} hidden>这一版没加载成功，可以<a href={v.src}>直接打开 MP4</a>。</p>
+          </div>
+          <div class="panel-meta">
+            <span>{v.meta}</span>
+            <a href={v.src} download={`西西弗斯·${v.name}.mp4`}>下载 MP4 ↓</a>
+          </div>
+          <p class="panel-line">{v.line}</p>
+          <p class="panel-note" id={`note-${v.id}`}>{v.note}</p>
+        </article>
+      ))}
+    </section>
+
+    <section class="film-chapters" aria-labelledby="compare-title">
+      <div class="section-head">
+        <div>
+          <span class="kicker">对照 · Comparison</span>
+          <h2 id="compare-title">同一条上坡路，两种写法</h2>
+        </div>
+      </div>
+      <div class="compare">
+        {rows.map((row) => (
+          <div class="compare-row">
+            <span class="compare-label">{row.label}</span>
+            <span class="compare-cell"><b>A</b>{row.a}</span>
+            <span class="compare-cell"><b>B</b>{row.b}</span>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <section class="film-note" aria-labelledby="film-note-title">
+      <h2 id="film-note-title">关于这两版</h2>
+      <p>两支片子来自同一支 SVG：西西弗斯推石上山，石头滚落山脚，永劫回归。A 版没有再画一帧，只把原动画当作素材重新剪——把 76 秒的循环拆成十一拍，让上坡憋住、让脱手加速，再在空山里把速度放掉；画面外加了胶片颗粒、纸纹、浮尘、光晕与漏光，声音交给巴赫。</p>
+      <p>B 版换了一支笔：同一个人、同一块石头，改用插画的办法重讲一遍，色彩与笔触都更暖，镜头停留得更久。两版并排，看的是同一个命题如何在两种画法里成立。</p>
+      <p class="credit">原作 SVG 动画《西西弗斯的命运》：馆主。A 版重剪与调色在本对话中完成，配乐为巴赫《大提琴组曲一号》前奏曲（BWV 1007）片段。B 版由 Codex 创作，保留其原声。巴赫作品为公有领域。</p>
+      <a class="button" href="/works/">返回作品馆 →</a>
+    </section>
+  </main>
+</BaseLayout>
+
+<script>
+  document.querySelectorAll<HTMLVideoElement>('video[data-video]').forEach((player) => {
+    const id = player.dataset.video!;
+    const error = document.getElementById(`error-${id}`);
+    player.addEventListener('error', () => { if (error) error.hidden = false; });
+    player.addEventListener('playing', () => {
+      if (error) error.hidden = true;
+      document.querySelectorAll<HTMLVideoElement>('video[data-video]').forEach((other) => {
+        if (other !== player && !other.paused) other.pause();
+      });
+    });
+  });
+</script>
+
+<style>
+  .film-page { padding-bottom: 70px; }
+  .title-divider { font-weight: 400; color: var(--ink-3); margin: 0 .12em; }
+  .film-meta { display: flex; flex-wrap: wrap; gap: 12px 24px; margin-top: 24px; color: var(--ink-3); font-size: .8rem; letter-spacing: .04em; }
+
+  .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; align-items: start; }
+  .panel { display: flex; flex-direction: column; gap: 14px; }
+  .panel-head { display: flex; align-items: center; gap: 14px; }
+  .panel-key { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border: 1px solid var(--line-strong); color: var(--ink-2); font-family: var(--mono); font-size: .82rem; }
+  .panel-head h2 { font-family: var(--serif); font-size: 1.32rem; line-height: 1.2; }
+  .panel-style { display: block; margin-top: 4px; color: var(--ink-3); font-size: .78rem; letter-spacing: .03em; }
+
+  .screening { border: 1px solid var(--line); background: #060f20; box-shadow: var(--shadow); }
+  .screening video { width: 100%; aspect-ratio: 16 / 9; display: block; background: #060f20; }
+  .playback-error { padding: 12px 16px 14px; color: #e3ba93; font-size: .8rem; border-top: 1px solid #21334b; }
+  .playback-error a { color: #dceaf0; text-underline-offset: 4px; }
+
+  .panel-meta { display: flex; justify-content: space-between; gap: 12px; color: var(--ink-3); font-size: .78rem; letter-spacing: .04em; }
+  .panel-meta a { color: var(--ink-2); text-underline-offset: 4px; }
+  .panel-line { font-family: var(--serif); font-size: 1.02rem; color: var(--ink); }
+  .panel-note { color: var(--ink-2); font-size: .88rem; line-height: 1.9; }
+
+  .film-chapters { margin-top: 64px; }
+  .compare { border-top: 1px solid var(--line); }
+  .compare-row { display: grid; grid-template-columns: 90px minmax(0, 1fr) minmax(0, 1fr); gap: 22px; padding: 20px 0; border-bottom: 1px solid var(--line); }
+  .compare-label { color: var(--ink-3); font-size: .8rem; letter-spacing: .08em; padding-top: 2px; }
+  .compare-cell { color: var(--ink-2); font-size: .88rem; line-height: 1.85; }
+  .compare-cell b { display: inline-block; margin-right: 10px; color: var(--ink-3); font-family: var(--mono); font-size: .74rem; font-weight: 400; }
+
+  .film-note { max-width: 780px; margin-top: 56px; }
+  .film-note h2 { font-family: var(--serif); font-size: 1.35rem; }
+  .film-note p { line-height: 1.95; color: var(--ink-2); }
+  .film-note .credit { font-size: .84rem; color: var(--ink-3); margin: 20px 0 26px; }
+
+  @media (max-width: 900px) { .pair { grid-template-columns: minmax(0, 1fr); gap: 40px; } }
+  @media (max-width: 620px) {
+    .compare-row { grid-template-columns: 64px minmax(0, 1fr); }
+    .compare-cell + .compare-cell { grid-column: 2; }
+    .panel-line { font-size: .98rem; }
+  }
+</style>

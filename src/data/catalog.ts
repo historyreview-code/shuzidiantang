@@ -54,7 +54,7 @@ const workItem = (id: string): CatalogItem => {
 
 // 每个栏目显式列出条目，保证首页顺序与主编排一致。
 const groups: Record<string, string[]> = {
-  screen: ['japan-sea-war', 'don-quixote-podcast', 'babylon-tower', 'single-bit-error', 'droplet', 'math-beauty-astra', 'electricity', 'autumn-train'],
+  screen: ['sisyphus-two-versions', 'japan-sea-war', 'don-quixote-podcast', 'babylon-tower', 'single-bit-error', 'droplet', 'math-beauty-astra', 'electricity', 'autumn-train'],
   // 掼蛋排第一；黄河·改道两千年移到专题研究组。
   code: ['guandan', 'earth', 'seaside-delivery', 'pelican-in-motion', 'fireworks-player', 'mindverse', 'cad', 'naoliceshi', 'fireworks-kaleidoscope', 'retro-kaleidoscope', 'mini-games', 'shanghai-time-map'],
 };

@@ -197,6 +197,16 @@ export const works = [
     status: '影像新作',
   },
   {
+    id: 'sisyphus-two-versions',
+    title: '西西弗斯 · 永劫回归',
+    eyebrow: '神话短片 · 同题两版',
+    href: '/films/sisyphus-two-versions/',
+    image: '/films/sisyphus-two-versions/poster-recut.webp',
+    summary: '同一支西西弗斯，两版并置：一版把希腊黑绘陶瓶的循环重剪成五十秒，配巴赫大提琴；一版换手绘插画重讲一遍，土黄砖红、红日与颗粒石头。',
+    tags: ['同题两版', '50 / 60 秒', '1080p'],
+    status: '影像新作',
+  },
+  {
     id: 'clay',
     title: '陶土动物园',
     eyebrow: 'Blender 手作',
