@@ -35,4 +35,14 @@ python3 scripts/cockpit/fetch-quotes.py --dry-run    # 只打印，不写文件
 ## 部署链路
 
 `git push` → EdgeOne Pages 按 `npm run assemble` 构建 → `public/cockpit/` 随框架产物落到 `dist/cockpit/` → 站点 `/cockpit/`。
-工作流在提交后再显式确认一次 EdgeOne 部署（同一 commit 复用已有部署），失败不阻塞——push 本身已触发控制台构建。
+
+工作流不自己建部署（重复构建太贵），而是在 push 后轮询 `https://shuzidiantang.com/cockpit/quotes.json`
+的 `generated_at`，确认线上真的换成了这一版；等约 13 分钟还不生效就红掉，提示去看 EdgeOne 构建日志。
+
+### 存储配额（唯一的坑）
+
+EdgeOne 账号存储上限 **5 GiB**，而这站每次构建产物约 **480 MB**（films 里的大文件为主），
+攒够了新构建就会报 `Build artifacts size exceeds the limit`。所以工作流在推送前会先跑
+`scripts/edgeone/maintain.mjs prune`：只保留线上生效版本 + 1 个回滚位。
+手工排障用 `.github/workflows/edgeone-maintenance.yml`（inspect / prune / deploy / log）。
+真要长期稳住，得把 `dist` 里的大媒体挪到对象存储或 raw.githubusercontent（和上海图册那个 zip 一样）。
