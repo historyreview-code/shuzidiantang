@@ -23,6 +23,9 @@ const DEFAULT_LOCAL_EARTH_REPO = path.resolve(ROOT, '..', '数字地球系列');
 
 const LEGACY_STATIC_PATHS = [
   'assets', 'games', 'cosmos', 'maps', 'novels', 'mindverse',
+  // 操盘驾驶舱：仓库根 cockpit/ 原样发布到 /cockpit/（与本机版文件结构一致，
+  // 由 .github/workflows/quotes.yml 每交易日更新 cockpit/quotes.json）
+  'cockpit',
 ];
 
 function run(cmd, cwd = ROOT) {

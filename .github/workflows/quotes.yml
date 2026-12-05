@@ -1,10 +1,12 @@
 name: cockpit-quotes
 
-# 每个交易日 16:30（北京时间，= 08:30 UTC）拉 A 股 + 港股收盘价，
-# 写进 public/cockpit/quotes.json，提交后由 EdgeOne Pages 的 Git 构建重建 /cockpit/。
+# 操盘驾驶舱 · 每日行情自动推送
+# 每个交易日 16:30（北京时间 = UTC 08:30）从股票池拉 A 股收盘价，
+# 写 cockpit/quotes.json + quotes.csv，提交后由 EdgeOne Pages 重建 /cockpit/。
+# （部署走 EdgeOne Pages，不是 GitHub Pages；push 即触发整站构建。）
 on:
   schedule:
-    - cron: '30 8 * * 1-5'
+    - cron: '30 08 * * 1-5'
   workflow_dispatch:
 
 permissions:
@@ -15,8 +17,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  refresh:
-    name: 刷新行情快照
+  quotes:
+    name: 拉取并发布行情
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -25,27 +27,35 @@ jobs:
           ref: main
           fetch-depth: 1
 
-      - name: 抓取收盘价
-        run: python3 scripts/cockpit/fetch-quotes.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: 拉取 A 股最新收盘价
+        working-directory: cockpit
+        run: |
+          pip install baostock
+          python fetch_quotes.py
 
       - name: 判断是否有变化
         id: diff
         run: |
-          if git diff --quiet -- public/cockpit/quotes.json; then
+          if git diff --quiet -- cockpit/quotes.json; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
             echo "行情无变化（节假日、重复运行，或收盘价与上一版一致），不提交。"
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
-            DATE=$(python3 -c "import json;print(json.load(open('public/cockpit/quotes.json'))['updated'])")
-            STAMP=$(python3 -c "import json;print(json.load(open('public/cockpit/quotes.json'))['generated_at'])")
-            echo "date=${DATE}" >> "$GITHUB_OUTPUT"
-            echo "stamp=${STAMP}" >> "$GITHUB_OUTPUT"
-            git --no-pager diff --stat -- public/cockpit/quotes.json
+            git --no-pager diff --stat -- cockpit/
           fi
 
-      # 每次整站构建产物约 480 MB，账号存储只有 5 GiB；先清掉历史部署，
-      # 给这次构建腾地方（只保留线上生效版本 + 1 个回滚位）。
-      - name: 先腾出 EdgeOne 存储
+      # 整站构建产物约 480 MB，EdgeOne 账号存储只有 5 GiB；
+      # 先清掉历史部署，给这次构建腾地方（只保留线上生效版本 + 1 个回滚位）。
+      - uses: actions/setup-node@v4
+        if: steps.diff.outputs.changed == 'true'
+        with:
+          node-version: 22
+
+      - name: 清理历史部署
         if: steps.diff.outputs.changed == 'true'
         continue-on-error: true
         env:
@@ -62,27 +72,27 @@ jobs:
         run: |
           git config user.name "cockpit-bot"
           git config user.email "cockpit-bot@users.noreply.github.com"
-          git add public/cockpit/quotes.json
-          git commit -m "cockpit: 行情快照 ${{ steps.diff.outputs.date }}"
-          # 仓库还有其他自动化在提交，先 rebase 再推，避免 non-fast-forward 白跑一趟
+          git add cockpit/quotes.json
+          [ -f cockpit/quotes.csv ] && git add cockpit/quotes.csv
+          git commit -m "cockpit: daily quotes $(date -u +%F)"
+          # 仓库还有其他自动化在提交，先 rebase 再推
           git pull --rebase origin main
           git push origin HEAD:main
 
-      # push 会触发 EdgeOne 的 Git 构建；这里直接盯线上文件，确认真的更新到位。
-      # 不另建部署：一次构建产物 ~480 MB，账号存储只有 5 GiB，重复构建会把配额顶爆。
-      - name: 等待线上生效
+      # push 会触发 EdgeOne 构建；这里直接盯线上文件，确认真的更新到位。
+      - name: 确认线上已生效
         if: steps.diff.outputs.changed == 'true'
         run: |
-          WANT="${{ steps.diff.outputs.stamp }}"
+          WANT=$(sha256sum cockpit/quotes.json | cut -d' ' -f1)
           URL="https://shuzidiantang.com/cockpit/quotes.json"
           for i in $(seq 1 40); do
-            GOT=$(curl -fsS -m 20 "$URL?cb=$RANDOM" | python3 -c "import json,sys;print(json.load(sys.stdin).get('generated_at',''))" 2>/dev/null || echo "")
-            echo "[$i/40] 线上 updated=$GOT 期望=$WANT"
+            GOT=$(curl -fsS -m 20 "$URL?cb=$RANDOM" | sha256sum | cut -d' ' -f1)
+            echo "[$i/40] 线上=$(echo "$GOT" | cut -c1-12) 本地=$(echo "$WANT" | cut -c1-12)"
             if [ "$GOT" = "$WANT" ]; then
-              echo "✅ 线上行情已更新到 $WANT"
+              echo "✅ 线上行情已更新"
               exit 0
             fi
             sleep 20
           done
-          echo "::error::等了约 13 分钟线上仍未生效，请到 EdgeOne 控制台看这条 commit 的构建日志（常见原因：账号存储超 5 GiB）"
+          echo "::error::约 13 分钟仍未生效，请到 EdgeOne 控制台看这条 commit 的构建日志（常见原因：账号存储超 5 GiB）"
           exit 1

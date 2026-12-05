@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>周期组合 · 操盘驾驶舱</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='none' stroke='%2322d3ee' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%2322d3ee'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#050810; --panel:#0c1220; --panel2:#111a2b; --line:#1a2540;
+  --cyan:#22d3ee; --mint:#34d399; --amber:#fbbf24; --red:#f87171; --mag:#e879f9;
+  --txt:rgba(235,242,255,.88); --sub:rgba(160,178,210,.6); --faint:rgba(120,140,175,.38);
+  --mono:'JetBrains Mono',ui-monospace,'SF Mono','Cascadia Mono',Consolas,monospace;
+  --sans:'Inter','PingFang SC','Microsoft YaHei',-apple-system,sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scrollbar-width:thin;scrollbar-color:#22d3ee33 transparent}
+body{background:var(--bg);color:var(--txt);font-family:var(--sans);font-size:14px;line-height:1.6;overflow-x:hidden;min-height:100dvh}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-thumb{background:#22d3ee2e;border-radius:3px}
+::-webkit-scrollbar-track{background:transparent}
+::selection{background:#884ef4;color:#fff}
+button{font-family:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--cyan);outline-offset:2px;border-radius:2px}
+/* ---------- 极光背景 ---------- */
+#aurora{position:fixed;inset:0;z-index:0;pointer-events:none}
+#aurora .fallback{position:absolute;inset:0;background:
+  radial-gradient(60% 50% at 15% 20%,rgba(34,211,238,.14),transparent 60%),
+  radial-gradient(50% 45% at 85% 30%,rgba(136,78,244,.16),transparent 60%),
+  radial-gradient(55% 50% at 60% 90%,rgba(215,60,90,.12),transparent 60%),
+  radial-gradient(40% 35% at 40% 55%,rgba(128,246,255,.07),transparent 60%)}
+#scan{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:.5;background:repeating-linear-gradient(0deg,transparent 0 3px,rgba(255,255,255,.012) 3px 4px)}
+#app{position:relative;z-index:2;max-width:1720px;margin:0 auto;padding:0 16px 40px}
+/* ---------- 顶栏 ---------- */
+header{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:14px;padding:10px 0;background:linear-gradient(180deg,#050810f2 70%,#05081000);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px;font-family:var(--mono)}
+.logo .mark{width:26px;height:26px;border:1px solid var(--cyan);border-radius:50%;position:relative;flex:none}
+.logo .mark::before{content:'';position:absolute;inset:5px;border-radius:50%;background:conic-gradient(from 0deg,var(--cyan),var(--mag),var(--red),var(--cyan));animation:spin 4.2s linear infinite;opacity:.85}
+.logo .mark::after{content:'';position:absolute;inset:9px;border-radius:50%;background:var(--bg)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.logo b{font-size:15px;letter-spacing:.06em}
+.logo small{color:var(--sub);font-size:10px;letter-spacing:.18em;display:block}
+.regime{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:12px;padding:5px 12px;border:1px solid var(--line);background:#0c1220cc;border-radius:3px}
+.regime .dot{width:8px;height:8px;border-radius:50%;background:var(--amber);box-shadow:0 0 8px var(--amber);animation:pulse 1.5s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+.regime b{color:var(--amber)}
+.hspace{flex:1}
+.hbtn{font-family:var(--mono);font-size:12px;letter-spacing:.08em;color:var(--cyan);background:transparent;border:1px solid #22d3ee55;padding:6px 14px;border-radius:3px;transition:border-color .15s,background .15s}
+.hbtn:hover{background:#22d3ee12;border-color:var(--cyan)}
+.datetag{font-family:var(--mono);font-size:11px;color:var(--sub);letter-spacing:.1em}
+/* ---------- ticker ---------- */
+.ticker{border:1px solid var(--line);border-top:none;background:#0a0f1bcc;overflow:hidden;white-space:nowrap;position:relative}
+.ticker:hover .tk-track{animation-play-state:paused}
+.tk-track{display:inline-block;padding:6px 0;font-family:var(--mono);font-size:11.5px;color:var(--sub);letter-spacing:.05em;animation:tick 60s linear infinite}
+@keyframes tick{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.tk-track b{color:var(--cyan);font-weight:500}.tk-track .up{color:var(--mint)}.tk-track .dn{color:var(--red)}.tk-track .wr{color:var(--amber)}
+/* ---------- 三栏 ---------- */
+.cols{display:grid;grid-template-columns:clamp(230px,17vw,290px) minmax(0,1fr) clamp(300px,24vw,390px);gap:14px;margin-top:14px;align-items:start}
+@media (max-width:1100px){.cols{grid-template-columns:1fr}.cols main{order:-1}}
+.panel{background:linear-gradient(180deg,#0c1220e6,#0a0f1bd9);border:1px solid var(--line);border-radius:6px;backdrop-filter:blur(8px)}
+.ptitle{font-family:var(--mono);font-size:11px;letter-spacing:.22em;color:var(--sub);padding:10px 14px 8px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px;text-transform:uppercase}
+.ptitle .led{width:6px;height:6px;border-radius:50%;background:var(--cyan);box-shadow:0 0 6px var(--cyan)}
+/* ---------- 左栏 股票池 ---------- */
+.bkt{padding:8px 10px 2px;font-family:var(--mono);font-size:10px;letter-spacing:.2em;color:var(--faint);display:flex;justify-content:space-between}
+.bkt span:last-child{color:var(--sub)}
+.srow{display:flex;align-items:center;gap:8px;padding:6px 10px;border-left:2px solid transparent;cursor:pointer;transition:background .15s}
+.srow:hover,.srow.on{background:#22d3ee0d;border-left-color:var(--cyan)}
+.srow .led{width:7px;height:7px;border-radius:50%;flex:none;background:#3a4a6b}
+.srow .led.g{background:var(--mint);box-shadow:0 0 6px #34d39988}.srow .led.c{background:var(--cyan);box-shadow:0 0 6px #22d3ee88}
+.srow .led.a{background:var(--amber);box-shadow:0 0 6px #fbbf2488}.srow .led.r{background:var(--red);box-shadow:0 0 6px #f8717188}
+.srow .nm{flex:1;min-width:0}
+.srow .nm b{display:block;font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.srow .nm small{font-family:var(--mono);font-size:10px;color:var(--faint)}
+.srow .lm{font-family:var(--mono);font-size:10.5px;color:var(--sub);flex:none}
+.poolnote{padding:10px 12px;font-size:11px;color:var(--faint);border-top:1px solid var(--line)}
+/* ---------- 中栏 ---------- */
+.ov{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.ovc{padding:12px 14px;border-radius:6px;background:linear-gradient(180deg,#0c1220e6,#0a0f1bd9);border:1px solid var(--line)}
+.ovc small{font-family:var(--mono);font-size:10px;letter-spacing:.18em;color:var(--sub);display:block;text-transform:uppercase}
+.ovc .v{font-family:var(--mono);font-size:24px;font-weight:500;margin-top:2px}
+.ovc .v small{font-size:12px;letter-spacing:0;text-transform:none}
+.ovc .d{font-family:var(--mono);font-size:11px;margin-top:2px}
+.pos{color:var(--mint)}.neg{color:var(--red)}.warn{color:var(--amber)}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin-bottom:0}
+.tab{font-family:var(--mono);font-size:12px;letter-spacing:.1em;color:var(--sub);background:transparent;border:none;padding:9px 16px;border-bottom:2px solid transparent;transition:color .15s}
+.tab:hover{color:var(--txt)}
+.tab.on{color:var(--cyan);border-bottom-color:var(--cyan)}
+.tabpane{display:none;padding:14px}
+.tabpane.on{display:block}
+/* 表格 */
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{font-family:var(--mono);font-size:10px;letter-spacing:.14em;color:var(--sub);text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);font-weight:500;white-space:nowrap}
+td{padding:6px 8px;border-bottom:1px solid #141d33;vertical-align:middle}
+tr:hover td{background:#22d3ee06}
+td.num,th.num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
+.tag{display:inline-block;font-family:var(--mono);font-size:10px;padding:1px 7px;border-radius:2px;border:1px solid;letter-spacing:.05em;white-space:nowrap}
+.tag.b-猪{color:#a9d08e;border-color:#a9d08e55}.tag.b-光伏{color:#9dc3e6;border-color:#9dc3e655}.tag.b-压{color:#ffd966;border-color:#ffd96655}
+.tag.b-右{color:#f4b084;border-color:#f4b08455}.tag.b-稳{color:#70ad47;border-color:#70ad4755}.tag.b-类{color:#548235;border-color:#54823555}.tag.b-观{color:#bfbfbf;border-color:#bfbfbf55}
+.tag.ok{color:var(--mint);border-color:#34d39955}.tag.warn{color:var(--amber);border-color:#fbbf2455}.tag.bad{color:var(--red);border-color:#f8717155}.tag.info{color:var(--cyan);border-color:#22d3ee55}
+input.cell,select.cell{width:100%;min-width:64px;background:#0a1120;border:1px solid var(--line);color:var(--txt);font-family:var(--mono);font-size:12px;padding:3px 6px;border-radius:3px}
+input.cell:focus{border-color:var(--cyan)}
+input.cell::-webkit-outer-spin-button,input.cell::-webkit-inner-spin-button{-webkit-appearance:none}
+/* 桶占比条 */
+.brow{margin-bottom:10px}
+.brow .bl{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;color:var(--sub);margin-bottom:3px}
+.bar{height:8px;background:#0a1120;border:1px solid var(--line);border-radius:2px;overflow:hidden;position:relative}
+.bar i{display:block;height:100%;border-radius:2px;transition:width .4s ease}
+.bar em{position:absolute;right:3px;top:-1px;font-size:8px;color:var(--faint);font-style:normal;letter-spacing:.1em}
+/* 择时 */
+.tg-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:10px}
+.tg{padding:12px;border:1px solid var(--line);border-radius:6px;background:#0a0f1b99}
+.tg h4{font-family:var(--mono);font-size:10.5px;letter-spacing:.18em;color:var(--sub);font-weight:500;display:flex;justify-content:space-between}
+.tg h4 .st{font-size:10px;letter-spacing:.05em}
+.tg .big{font-family:var(--mono);font-size:22px;margin:6px 0 2px}
+.tg .sub2{font-size:11px;color:var(--sub)}
+.tg .row{display:flex;gap:6px;margin-top:8px;align-items:center}
+.tg .row label{font-size:10.5px;color:var(--sub);flex:none}
+.tg .row input{flex:1}
+.verdict{margin-top:12px;padding:12px 14px;border:1px solid #fbbf2455;background:#fbbf240c;border-radius:6px;font-size:12.5px}
+.verdict b{font-family:var(--mono)}
+/* 右侧 */
+.chk{display:flex;gap:9px;padding:8px 12px;border-bottom:1px solid #131c31;font-size:12.5px;align-items:flex-start}
+.chk:last-child{border-bottom:none}
+.chk .sev{width:8px;height:8px;border-radius:50%;flex:none;margin-top:5px}
+.chk .sev.ok{background:var(--mint)}.chk .sev.warn{background:var(--amber)}.chk .sev.bad{background:var(--red)}
+.chk b{font-family:var(--mono);font-size:11px;font-weight:500;display:block}
+.chk p{color:var(--sub);font-size:11.5px}
+.cmd{padding:8px 12px;border-bottom:1px solid #131c31;font-size:12.5px}
+.cmd:last-child{border-bottom:none}
+.cmd b{font-family:var(--mono);font-size:11px;color:var(--cyan);font-weight:500;display:block}
+.cmd p{color:var(--sub);font-size:11.5px}
+.cmd .go{font-family:var(--mono);font-size:10px;color:var(--amber)}
+/* 清单 */
+.todo{display:flex;gap:10px;padding:8px 12px;border-bottom:1px solid #131c31;align-items:flex-start;font-size:12.5px;cursor:pointer}
+.todo .box{width:15px;height:15px;border:1px solid #22d3ee66;border-radius:3px;flex:none;margin-top:3px;position:relative}
+.todo.done .box{background:var(--cyan);border-color:var(--cyan)}
+.todo.done .box::after{content:'✓';position:absolute;inset:0;color:#050810;font-size:11px;display:flex;align-items:center;justify-content:center;font-weight:700}
+.todo.done .tx{color:var(--faint);text-decoration:line-through}
+.todo small{color:var(--faint);font-family:var(--mono);font-size:10px;margin-left:auto;flex:none}
+/* 弹层 */
+.modal{position:fixed;inset:0;z-index:100;background:#050810cc;backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;padding:20px}
+.modal.on{display:flex}
+.mbox{width:min(680px,94vw);max-height:88vh;overflow:auto;background:var(--panel);border:1px solid #22d3ee44;border-radius:8px;box-shadow:0 20px 60px #000c}
+.mbox .mh{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--line)}
+.mbox .mh b{font-family:var(--mono);letter-spacing:.12em;font-size:13px}
+.mbox .mb{padding:16px}
+.x{background:none;border:1px solid var(--line);color:var(--sub);width:26px;height:26px;border-radius:3px;font-family:var(--mono)}
+.x:hover{color:var(--red);border-color:var(--red)}
+textarea.area{width:100%;min-height:180px;background:#0a1120;border:1px solid var(--line);color:var(--txt);font-family:var(--mono);font-size:12px;padding:10px;border-radius:4px;resize:vertical}
+.btn{display:inline-block;font-family:var(--mono);font-size:12px;letter-spacing:.08em;color:#050810;background:var(--cyan);border:none;padding:8px 18px;border-radius:3px;font-weight:700;transition:filter .15s}
+.btn:hover{filter:brightness(1.15)}
+.btn.ghost{background:transparent;color:var(--cyan);border:1px solid #22d3ee66}
+.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.formgrid label{font-size:11px;color:var(--sub);display:block;margin-bottom:3px}
+.formgrid input,.formgrid select{width:100%;background:#0a1120;border:1px solid var(--line);color:var(--txt);font-family:var(--mono);font-size:12px;padding:6px 8px;border-radius:3px}
+.frow{display:flex;gap:10px;margin-top:14px;justify-content:flex-end}
+/* 日志 */
+.logitem{padding:9px 12px;border-bottom:1px solid #131c31;font-size:12.5px}
+.logitem .dt{font-family:var(--mono);font-size:10px;color:var(--faint);letter-spacing:.1em}
+.empty{border:1px dashed #22d3ee33;border-radius:6px;padding:18px;text-align:center;color:var(--faint);font-size:12px}
+.banner{margin:12px 0 0;padding:8px 14px;border:1px solid #fbbf2455;background:#fbbf240c;border-radius:4px;font-size:12px;color:var(--amber)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ===== 今日视图（移动首页） ===== */
+.today-wrap{padding:2px 2px 6px}
+.tstatus{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+.ts-cell{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.ts-cell small{display:block;font-size:10.5px;color:var(--faint);letter-spacing:.08em;margin-bottom:3px}
+.ts-cell b{font-size:14.5px;font-weight:650}
+.tgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tcard{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:13px 14px;min-width:0}
+.tcard h3{margin:0 0 10px;font-size:12.5px;font-weight:650;letter-spacing:.06em;display:flex;align-items:center;gap:7px}
+.tcard h3 .led{width:6px;height:6px;border-radius:50%;flex:none}
+.tcard h3 .thint{margin-left:auto;font-size:10px;color:var(--faint);font-weight:400;letter-spacing:0}
+.tb-row{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:8px;cursor:pointer;font-size:12.5px}
+.tb-row:hover{background:#ffffff08}
+.tb-row .ld{width:7px;height:7px;border-radius:50%;flex:none;background:#3a4a6b}
+.tb-row .ld.g{background:var(--mint);box-shadow:0 0 6px #34d39988}.tb-row .ld.c{background:var(--cyan);box-shadow:0 0 6px #22d3ee88}
+.tb-row .ld.a{background:var(--amber);box-shadow:0 0 6px #fbbf2488}.tb-row .ld.r{background:var(--red);box-shadow:0 0 6px #f8717188}
+.tb-row .nm{font-weight:600;flex:none}
+.tb-row .tg{color:var(--sub);font-size:11.5px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tb-row .ds{flex:none;font-family:var(--mono);font-size:11.5px;color:var(--sub)}
+.tb-row .ds.near{color:var(--amber)}
+.tb-row .ds.hit{color:var(--cyan);font-weight:700}
+.rep{border:1px solid var(--line);border-radius:8px;margin-bottom:7px;background:#ffffff05}
+.rep summary{padding:8px 10px;font-size:12px;cursor:pointer;list-style:none;display:flex;gap:8px;align-items:baseline}
+.rep summary::-webkit-details-marker{display:none}
+.rep summary .dt{flex:none;font-family:var(--mono);font-size:10.5px;color:var(--cyan)}
+.rep pre{margin:0;padding:10px 12px;border-top:1px solid var(--line);font-size:11.5px;line-height:1.65;white-space:pre-wrap;word-break:break-word;color:var(--sub);font-family:inherit}
+.tactions{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+@media (max-width:900px){
+  .tgrid{grid-template-columns:1fr}
+  .tstatus{grid-template-columns:repeat(2,1fr)}
+  .tabs{overflow-x:auto;-webkit-overflow-scrolling:touch;flex-wrap:nowrap}
+  .tab{flex:none;white-space:nowrap;padding:8px 10px}
+  /* 首屏瘦身：总览/跑马灯在今日视图已有同款信息 */
+  .ov{display:none}
+  .ticker{display:none}
+  header{flex-wrap:wrap;gap:6px}
+  header .hspace{display:none}
+  header .hbtn{padding:6px 10px;font-size:11px}
+}
+</style>
+</head>
+<body>
+<canvas id="aurora" aria-hidden="true"></canvas>
+<div id="scan" aria-hidden="true"></div>
+<div id="app">
+  <header>
+    <div class="logo">
+      <div class="mark" aria-hidden="true"></div>
+      <div><b>周期组合 · 操盘驾驶舱</b><small>CYCLE OPS CONSOLE / 1000万</small></div>
+    </div>
+    <div class="regime"><span class="dot"></span><span>择时状态&nbsp;<b id="regimeTxt">加载中…</b></span></div>
+    <div class="hspace"></div>
+    <span class="datetag" id="asofTag"></span>
+    <button class="hbtn" id="btnReport">生成周报</button>
+    <button class="hbtn" id="btnExport">导出配置</button>
+    <button class="hbtn" id="btnImport">导入配置</button>
+    <button class="hbtn" id="btnQuotes">行情刷新</button>
+    <button class="hbtn" id="btnReset">重置基准池</button>
+  </header>
+  <div class="ticker"><div class="tk-track" id="ticker"></div></div>
+  <div id="planBanner" class="banner"></div>
+
+  <div class="cols">
+    <!-- 左栏 -->
+    <aside>
+      <div class="panel">
+        <div class="ptitle"><span class="led"></span>股票池 · <span id="poolCount">0</span>只</div>
+        <div id="poolList"></div>
+        <div class="poolnote">LED：青=触发区可建仓 · 琥珀=接近触发(10%内) · 绿=持仓正常 · 红=离场/证伪信号 · 灰=观望</div>
+      </div>
+    </aside>
+
+    <!-- 中栏 -->
+    <main>
+      <div class="ov" id="overview"></div>
+      <div class="panel">
+        <div class="tabs" role="tablist">
+          <button class="tab on" data-tab="today" role="tab">今日</button>
+          <button class="tab" data-tab="pos" role="tab">持仓与盈亏</button>
+          <button class="tab" data-tab="orders" role="tab">挂单与触发</button>
+          <button class="tab" data-tab="timing" role="tab">择时仪表盘</button>
+          <button class="tab" data-tab="todo" role="tab">周度清单</button>
+          <button class="tab" data-tab="logs" role="tab">复盘日志</button>
+          <button class="tab" data-tab="manage" role="tab">管理</button>
+        </div>
+
+        <div class="tabpane on" id="pane-today">
+          <div class="today-wrap">
+            <div class="tstatus" id="tStatus"></div>
+            <div class="tgrid">
+              <section class="tcard">
+                <h3><span class="led" style="background:var(--cyan);box-shadow:0 0 6px var(--cyan)"></span>今日操作指令</h3>
+                <div id="tCmds"></div>
+              </section>
+              <section class="tcard">
+                <h3><span class="led" style="background:var(--amber);box-shadow:0 0 6px var(--amber)"></span>触发榜 · 最接近的6只<span class="thint">点任一行进挂单页</span></h3>
+                <div id="tBoard"></div>
+              </section>
+              <section class="tcard">
+                <h3><span class="led" style="background:var(--red);box-shadow:0 0 6px var(--red)"></span>纪律提醒</h3>
+                <div id="tAlerts"></div>
+              </section>
+              <section class="tcard">
+                <h3><span class="led" style="background:var(--mag);box-shadow:0 0 6px var(--mag)"></span>研究归档 · 判断历史</h3>
+                <div id="tReports"></div>
+              </section>
+            </div>
+            <div class="tactions">
+              <button class="btn" id="btnReport2">生成周报</button>
+              <button class="btn ghost" id="btnGoOrders">全部挂单与触发</button>
+              <button class="btn ghost" id="btnGoTiming">择时仪表盘</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="tabpane" id="pane-pos">
+          <table id="posTable">
+            <thead><tr><th>标的</th><th>桶</th><th class="num">现价</th><th class="num">持仓市值</th><th class="num">成本</th><th class="num">盈亏</th><th class="num">仓位</th><th class="num">上限</th><th>信号</th></tr></thead>
+            <tbody></tbody>
+          </table>
+          <div style="margin-top:14px" id="bucketBars"></div>
+        </div>
+
+        <div class="tabpane" id="pane-orders">
+          <table id="orderTable">
+            <thead><tr><th>标的</th><th>类型</th><th>触发条件</th><th class="num">额度(万)</th><th>状态</th><th></th></tr></thead>
+            <tbody></tbody>
+          </table>
+          <p style="font-size:11px;color:var(--faint);margin-top:10px">点击"命中"记录手动触发（估值类触发器如PE/股息率/港股通，需人工判定后标记）。</p>
+        </div>
+
+        <div class="tabpane" id="pane-timing">
+          <div class="tg-grid" id="timingGrid"></div>
+          <div class="verdict" id="timingVerdict"></div>
+          <p style="font-size:11px;color:var(--faint);margin-top:10px">改数即存（本地）。每周五复盘后更新四个读数，动作建议自动重算。ERP=1/PE−10Y国债。</p>
+        </div>
+
+        <div class="tabpane" id="pane-todo" id2="">
+          <div id="todoList"></div>
+          <div class="frow"><button class="btn ghost" id="btnTodoReset">重置本周清单</button></div>
+        </div>
+
+        <div class="tabpane" id="pane-logs">
+          <div id="logList"></div>
+          <div style="margin-top:12px"><textarea class="area" id="logInput" placeholder="记录本周复盘结论：市场实际 vs 纪律执行 …"></textarea>
+          <div class="frow"><button class="btn" id="btnLogAdd">写入日志</button></div></div>
+        </div>
+
+        <div class="tabpane" id="pane-manage">
+          <table id="poolTable">
+            <thead><tr><th>代码</th><th>名称</th><th>桶</th><th>触发/区间</th><th class="num">上限%</th><th>操作</th></tr></thead>
+            <tbody></tbody>
+          </table>
+          <div class="frow"><button class="btn" id="btnAddStock">+ 新增标的</button></div>
+          <p style="font-size:11px;color:var(--faint);margin-top:10px">池子基准保持不变；所有修改仅写入本机浏览器存储。换设备或清理浏览器前请先"导出配置"备份。季度财报后请更新各标的触发价（触发价随基本面滚动，不随价格滚动）。</p>
+        </div>
+      </div>
+    </main>
+
+    <!-- 右栏 -->
+    <aside>
+      <div class="panel">
+        <div class="ptitle"><span class="led"></span>纪律检查 · 实时</div>
+        <div id="checkList"></div>
+      </div>
+      <div class="panel" style="margin-top:14px">
+        <div class="ptitle"><span class="led"></span>操作指令 · 待执行</div>
+        <div id="cmdList"></div>
+      </div>
+      <div class="panel" style="margin-top:14px">
+        <div class="ptitle"><span class="led"></span>本周关注</div>
+        <div id="focusList"></div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<!-- 导入弹层 -->
+<div class="modal" id="mImport">
+  <div class="mbox" role="dialog" aria-modal="true" aria-label="导入配置">
+    <div class="mh"><b>IMPORT / 导入配置</b><button class="x" data-close>✕</button></div>
+    <div class="mb">
+      <input type="file" id="importFile" accept=".json,application/json" style="margin-bottom:10px">
+      <textarea class="area" id="importText" placeholder="或粘贴 JSON 配置…"></textarea>
+      <div class="frow"><button class="btn" id="btnImportGo">导入</button><button class="btn ghost" data-close>取消</button></div>
+      <p id="importMsg" style="font-size:11px;margin-top:8px"></p>
+    </div>
+  </div>
+</div>
+
+<!-- 行情刷新弹层 -->
+<div class="modal" id="mQuotes">
+  <div class="mbox" role="dialog" aria-modal="true" aria-label="行情刷新">
+    <div class="mh"><b>QUOTES / 行情刷新</b><button class="x" data-close>✕</button></div>
+    <div class="mb">
+      <p style="font-size:11.5px;color:var(--dim);margin:0 0 10px">方式一：运行本机 <code style="color:var(--cyan)">fetch_quotes.py</code> 生成 quotes.json 后选择文件导入。方式二：从行情软件复制「代码,价格」两列直接粘贴。仅更新参考现价，不改持仓与纪律参数。</p>
+      <input type="file" id="quotesFile" accept=".json,.csv,.txt" style="margin-bottom:10px">
+      <textarea class="area" id="quotesText" placeholder="粘贴格式：每行一条，代码,价格&#10;601899.SH,24.05&#10;002714.SZ,41.30&#10;也支持纯六位代码：601899,24.05"></textarea>
+      <div class="frow"><button class="btn" id="btnQuotesGo">刷新价格</button><button class="btn ghost" data-close>取消</button></div>
+      <div id="quotesMsg" style="font-size:11.5px;margin-top:10px;max-height:200px;overflow:auto"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 周报弹层 -->
+<div class="modal" id="mReport">
+  <div class="mbox" role="dialog" aria-modal="true" aria-label="周报" style="width:min(780px,94vw)">
+    <div class="mh"><b>WEEKLY REPORT / 复盘周报</b><button class="x" data-close>✕</button></div>
+    <div class="mb">
+      <textarea class="area" id="reportText" style="min-height:380px"></textarea>
+      <div class="frow"><button class="btn" id="btnCopyReport">复制全文</button><button class="btn" id="btnArchive">存入档案</button><button class="btn ghost" data-close>关闭</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- 标的编辑弹层 -->
+<div class="modal" id="mStock">
+  <div class="mbox" role="dialog" aria-modal="true" aria-label="编辑标的">
+    <div class="mh"><b id="stockTitle">EDIT / 编辑标的</b><button class="x" data-close>✕</button></div>
+    <div class="mb">
+      <div class="formgrid">
+        <div><label>代码</label><input id="fCode"></div>
+        <div><label>名称</label><input id="fName"></div>
+        <div><label>桶</label><select id="fBucket">
+          <option>左侧-猪</option><option>左侧-光伏</option><option>压舱石</option><option>右侧-景气</option>
+          <option>稳定复利</option><option>稳定复利-类债券</option><option>观察仓</option></select></div>
+        <div><label>仓位上限%</label><input id="fUpper" type="number" step="0.5"></div>
+        <div><label>参考现价</label><input id="fRef" type="number" step="0.01"></div>
+        <div><label>触发区间(如34-38，纯数字)</label><input id="fZone" placeholder="留空=估值触发"></div>
+        <div style="grid-column:1/-1"><label>核心逻辑</label><input id="fLogic"></div>
+        <div><label>加仓触发</label><input id="fAdd"></div>
+        <div><label>离场/证伪触发</label><input id="fExit"></div>
+        <div style="grid-column:1/-1"><label>跟踪指标</label><input id="fTrack"></div>
+      </div>
+      <div class="frow"><button class="btn" id="btnStockSave">保存</button><button class="btn ghost" data-close>取消</button></div>
+    </div>
+  </div>
+</div>
+
+<script src="src/data.js"></script>
+<script src="src/app.js"></script>
+</body>
+</html>
