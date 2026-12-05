@@ -10,6 +10,131 @@
   },
   "redirects": [
     {
+      "source": "/research/compute-finance/report.pdf",
+      "destination": "https://raw.githubusercontent.com/historyreview-code/shuzidiantang/main/release-assets/research/compute-finance/report.pdf",
+      "statusCode": 302
+    },
+    {
+      "source": "/research/land-renewal/land-renewal-report-20260922.pdf",
+      "destination": "https://raw.githubusercontent.com/historyreview-code/shuzidiantang/main/release-assets/research/land-renewal/land-renewal-report-20260922.pdf",
+      "statusCode": 302
+    },
+    {
+      "source": "/research/npl-handbook/handbook.pdf",
+      "destination": "https://raw.githubusercontent.com/historyreview-code/shuzidiantang/main/release-assets/research/npl-handbook/handbook.pdf",
+      "statusCode": 302
+    },
+    {
+      "source": "/research/npl-handbook/materials.zip",
+      "destination": "https://raw.githubusercontent.com/historyreview-code/shuzidiantang/main/release-assets/research/npl-handbook/materials.zip",
+      "statusCode": 302
+    },
+    {
+      "source": "/research/npl-handbook/sources/cold-store.pdf",
+      "destination": "https://raw.githubusercontent.com/historyreview-code/shuzidiantang/main/release-assets/research/npl-handbook/sources/cold-store.pdf",
+      "statusCode": 302
+    },
+    {
+      "source": "/research/npl-handbook/sources/danzhou-issuer.pdf",
+      "destination": "https://raw.githubusercontent.com/historyreview-code/shuzidiantang/main/release-assets/research/npl-handbook/sources/danzhou-issuer.pdf",
+      "statusCode": 302
+    },
+    {
+      "source": "/research/npl-handbook/sources/hj-1.pdf",
+      "destination": "https://raw.githubusercontent.com/historyreview-code/shuzidiantang/main/release-assets/research/npl-handbook/sources/hj-1.pdf",
+      "statusCode": 302
+    },
+    {
+      "source": "/research/npl-handbook/sources/hj-2.pdf",
+      "destination": "https://raw.githubusercontent.com/historyreview-code/shuzidiantang/main/release-assets/research/npl-handbook/sources/hj-2.pdf",
+      "statusCode": 302
+    },
+    {
+      "source": "/research/npl-handbook/sources/hj-3.pdf",
+      "destination": "https://raw.githubusercontent.com/historyreview-code/shuzidiantang/main/release-assets/research/npl-handbook/sources/hj-3.pdf",
+      "statusCode": 302
+    },
+    {
+      "source": "/research/npl-handbook/sources/hj-4.pdf",
+      "destination": "https://raw.githubusercontent.com/historyreview-code/shuzidiantang/main/release-assets/research/npl-handbook/sources/hj-4.pdf",
+      "statusCode": 302
+    },
+    {
+      "source": "/research/npl-handbook/sources/hj-5.pdf",
+      "destination": "https://raw.githubusercontent.com/historyreview-code/shuzidiantang/main/release-assets/research/npl-handbook/sources/hj-5.pdf",
+      "statusCode": 302
+    },
+    {
+      "source": "/research/npl-handbook/sources/link-adjust.pdf",
+      "destination": "https://raw.githubusercontent.com/historyreview-code/shuzidiantang/main/release-assets/research/npl-handbook/sources/link-adjust.pdf",
+      "statusCode": 302
+    },
+    {
+      "source": "/research/npl-handbook/sources/link-agreement.pdf",
+      "destination": "https://raw.githubusercontent.com/historyreview-code/shuzidiantang/main/release-assets/research/npl-handbook/sources/link-agreement.pdf",
+      "statusCode": 302
+    },
+    {
+      "source": "/research/npl-handbook/sources/link-annual.pdf",
+      "destination": "https://raw.githubusercontent.com/historyreview-code/shuzidiantang/main/release-assets/research/npl-handbook/sources/link-annual.pdf",
+      "statusCode": 302
+    },
+    {
+      "source": "/research/npl-handbook/sources/link-close.pdf",
+      "destination": "https://raw.githubusercontent.com/historyreview-code/shuzidiantang/main/release-assets/research/npl-handbook/sources/link-close.pdf",
+      "statusCode": 302
+    },
+    {
+      "source": "/research/npl-handbook/sources/orient.pdf",
+      "destination": "https://raw.githubusercontent.com/historyreview-code/shuzidiantang/main/release-assets/research/npl-handbook/sources/orient.pdf",
+      "statusCode": 302
+    },
+    {
+      "source": "/research/npl-handbook/sources/telecom-cash.pdf",
+      "destination": "https://raw.githubusercontent.com/historyreview-code/shuzidiantang/main/release-assets/research/npl-handbook/sources/telecom-cash.pdf",
+      "statusCode": 302
+    },
+    {
+      "source": "/research/npl-handbook/sources/telecom-titles.pdf",
+      "destination": "https://raw.githubusercontent.com/historyreview-code/shuzidiantang/main/release-assets/research/npl-handbook/sources/telecom-titles.pdf",
+      "statusCode": 302
+    },
+    {
+      "source": "/research/npl-handbook/sources/unit601.pdf",
+      "destination": "https://raw.githubusercontent.com/historyreview-code/shuzidiantang/main/release-assets/research/npl-handbook/sources/unit601.pdf",
+      "statusCode": 302
+    },
+    {
+      "source": "/research/russian-far-east/v1-4/russian-far-east-lawrence-v1.4-flow.epub",
+      "destination": "https://raw.githubusercontent.com/historyreview-code/shuzidiantang/main/release-assets/research/russian-far-east/v1-4/russian-far-east-lawrence-v1.4-flow.epub",
+      "statusCode": 302
+    },
+    {
+      "source": "/research/russian-far-east/v1-4/russian-far-east-lawrence-v1.4.epub",
+      "destination": "https://raw.githubusercontent.com/historyreview-code/shuzidiantang/main/release-assets/research/russian-far-east/v1-4/russian-far-east-lawrence-v1.4.epub",
+      "statusCode": 302
+    },
+    {
+      "source": "/research/shamanism/research/downloads/shaman-research-v3.1.epub",
+      "destination": "https://raw.githubusercontent.com/historyreview-code/shuzidiantang/main/release-assets/research/shamanism/research/downloads/shaman-research-v3.1.epub",
+      "statusCode": 302
+    },
+    {
+      "source": "/research/shamanism/research/downloads/shaman-research-v3.1.pdf",
+      "destination": "https://raw.githubusercontent.com/historyreview-code/shuzidiantang/main/release-assets/research/shamanism/research/downloads/shaman-research-v3.1.pdf",
+      "statusCode": 302
+    },
+    {
+      "source": "/mindverse/*",
+      "destination": "/works/",
+      "statusCode": 302
+    },
+    {
+      "source": "/mindverse/",
+      "destination": "/works/",
+      "statusCode": 302
+    },
+    {
       "source": "/cad/*",
       "destination": "/works/",
       "statusCode": 302
