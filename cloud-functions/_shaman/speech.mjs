@@ -12,6 +12,7 @@ export const VOICES = {
   wise: 'Chinese (Mandarin)_Wise_Women',
 };
 const mem = new Map();
+class SpeechQuotaExceeded extends Error {}
 
 async function sha256(text) {
   const data = new TextEncoder().encode(text);
@@ -35,12 +36,14 @@ async function synthesize(text, env, voiceId) {
   });
   if (!response.ok) throw new Error('MiniMax HTTP ' + response.status);
   const data = await response.json();
+  const code = data?.base_resp?.status_code;
+  if (code === 2056) throw new SpeechQuotaExceeded();
   const hex = data?.data?.audio;
-  if (data?.base_resp?.status_code !== 0 || typeof hex !== 'string' || !hex) throw new Error('MiniMax no audio');
+  if (code !== 0 || typeof hex !== 'string' || !hex) throw new Error('MiniMax audio unavailable' + (Number.isInteger(code) ? ' (' + code + ')' : ''));
   return Uint8Array.from(hex.match(/../g), x => parseInt(x, 16));
 }
 
-export async function handleSpeech(request, blocks = BLOCKS) {
+export async function handleSpeech(request, blocks = BLOCKS, env = process.env) {
   const url = new URL(request.url);
   const block = url.searchParams.get('block') || '';
   if (!/^[a-z0-9-]{2,32}$/.test(block) || !Object.hasOwn(blocks, block)) {
@@ -65,8 +68,11 @@ export async function handleSpeech(request, blocks = BLOCKS) {
     } catch (e) {}
   }
   let mp3;
-  try { mp3 = await synthesize(text, process.env, voiceId); }
+  try { mp3 = await synthesize(text, env, voiceId); }
   catch (error) {
+    if (error instanceof SpeechQuotaExceeded) {
+      return Response.json({error: '云端朗读额度已用完，请在额度恢复后再试。'}, {status: 429, headers: {'Cache-Control': 'no-store'}});
+    }
     console.error('shaman_tts_failed', error?.message || String(error));
     return Response.json({error: '语音暂时生成失败，请稍后再试。'}, {status: 502, headers: {'Cache-Control': 'no-store'}});
   }
