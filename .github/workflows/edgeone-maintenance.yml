@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'inspect 查看 / prune 清理历史部署 / deploy 触发生产部署 / sync-speech 同步语音密钥'
+        description: 'inspect 查看 / prune 清理历史部署 / deploy 触发生产部署 / sync-speech 同步语音密钥 / sync-atlas 同步海龟群岛源站'
         type: choice
-        options: [inspect, prune, deploy, log, sync-speech]
+        options: [inspect, prune, deploy, log, sync-speech, sync-atlas]
         default: inspect
       deployment_id:
         description: 'mode=log 时填部署 ID'
@@ -45,8 +45,17 @@ jobs:
           npm install --ignore-scripts --no-save --package-lock=false @edgeone/makers-sdk@0.4.0
           node scripts/guandan/configure-runtime.mjs
 
+      - name: 同步海龟群岛源站配置
+        if: inputs.mode == 'sync-atlas'
+        env:
+          MAKERS_API_TOKEN: ${{ secrets.EDGEONE_PAGES_API_TOKEN }}
+          ATLAS_ORIGIN_KEY: ${{ secrets.ATLAS_ORIGIN_KEY }}
+        run: |
+          npm install --ignore-scripts --no-save --package-lock=false @edgeone/makers-sdk@0.4.0
+          node scripts/tide-atlas/configure-runtime.mjs
+
       - name: 执行
-        if: inputs.mode != 'sync-speech'
+        if: inputs.mode != 'sync-speech' && inputs.mode != 'sync-atlas'
         env:
           MAKERS_API_TOKEN: ${{ secrets.EDGEONE_PAGES_API_TOKEN }}
           MAINTENANCE_MODE: ${{ inputs.mode }}
