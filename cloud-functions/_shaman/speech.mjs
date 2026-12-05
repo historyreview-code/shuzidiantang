@@ -40,15 +40,15 @@ async function synthesize(text, env, voiceId) {
   return Uint8Array.from(hex.match(/../g), x => parseInt(x, 16));
 }
 
-export async function handleSpeech(request) {
+export async function handleSpeech(request, blocks = BLOCKS) {
   const url = new URL(request.url);
   const block = url.searchParams.get('block') || '';
-  if (!/^[a-z0-9-]{2,32}$/.test(block) || !BLOCKS[block]) {
+  if (!/^[a-z0-9-]{2,32}$/.test(block) || !Object.hasOwn(blocks, block)) {
     return Response.json({error: '没有这一段。'}, {status: 404, headers: {'Cache-Control': 'no-store'}});
   }
-  const text = BLOCKS[block];
+  const text = blocks[block];
   const voiceKey = url.searchParams.get('voice') || 'default';
-  const voiceId = VOICES[voiceKey];
+  const voiceId = Object.hasOwn(VOICES, voiceKey) ? VOICES[voiceKey] : null;
   if (!voiceId) return Response.json({error: '没有这个音色。'}, {status: 400, headers: {'Cache-Control': 'no-store'}});
   const cacheKey = 's' + await sha256(`${MODEL}|${voiceId}|${text}`) + '.mp3';
   if (mem.has(cacheKey)) {

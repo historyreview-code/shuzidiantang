@@ -40,6 +40,12 @@ export const site = {
 // 作品内容源；分类与图标由 catalog.ts 统一组织。
 export const works = [
   {
+    id: 'shanghai-settlement-atlas', title: '上海租界历史图册', eyebrow: '历史地图 · 交互图册',
+    href: '/works/shanghai-settlement-atlas/', image: '/works/shanghai-settlement-atlas/cover.webp',
+    summary: '按年代点读十一幅上海租界地图，循街段查找史料，在同一尺度上对读1937—1938年与1941年的管制和通行。',
+    tags: ['十一幅地图', '战时叠图', '图说朗读'], status: '交互作品',
+  },
+  {
     id: 'japan-sea-war', title: '日俄战争——环日本海的地理空间视角', eyebrow: '历史地理短片 · 1904—1905',
     href: '/films/japan-sea-war/', image: '/films/japan-sea-war/poster-v4.2.jpg',
     summary: '沿铁路、山地与军港观察日俄战争：从二〇三高地俯瞰旅顺港湾，跟随辽阳、奉天与对马战事，走向战后和约。',

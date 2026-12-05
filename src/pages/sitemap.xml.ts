@@ -2,6 +2,8 @@ import type { APIRoute } from 'astro';
 import { research, historyProject } from '../data/research';
 
 const urls = [
+  ['/works/shanghai-settlement-atlas/', 'monthly', '0.9'],
+  ['/books/shanghai-municipal-council/', 'monthly', '0.9'],
   ['/', 'weekly', '1.0'],
   ['/works/', 'weekly', '0.9'],
   ['/works/pelican-in-motion/', 'monthly', '0.8'],

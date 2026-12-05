@@ -35,7 +35,7 @@ export interface CatalogGroup {
 
 const byId = new Map(works.map((work) => [work.id, work] as const));
 const icons: Record<string, string> = {
-  earth: 'globe', 'seaside-delivery': 'route', 'fireworks-player': 'wave', mindverse: 'book',
+  'shanghai-settlement-atlas': 'map', earth: 'globe', 'seaside-delivery': 'route', 'fireworks-player': 'wave', mindverse: 'book',
   'don-quixote-podcast': 'headphones', 'math-beauty-astra': 'spark', electricity: 'bolt', 'autumn-train': 'route',
   guandan: 'game', cad: 'layers', naoliceshi: 'grid', 'mini-games': 'game', 'fireworks-kaleidoscope': 'spark', 'retro-kaleidoscope': 'spark',
   'japan-sea-war': 'map', 'babylon-tower': 'play', 'single-bit-error': 'play', droplet: 'play',
@@ -56,7 +56,7 @@ const workItem = (id: string): CatalogItem => {
 const groups: Record<string, string[]> = {
   screen: ['sisyphus-two-versions', 'japan-sea-war', 'don-quixote-podcast', 'babylon-tower', 'single-bit-error', 'droplet', 'math-beauty-astra', 'electricity', 'autumn-train'],
   // 掼蛋排第一；黄河·改道两千年移到专题研究组。
-  code: ['guandan', 'earth', 'seaside-delivery', 'pelican-in-motion', 'fireworks-player', 'mindverse', 'cad', 'naoliceshi', 'fireworks-kaleidoscope', 'retro-kaleidoscope', 'mini-games', 'shanghai-time-map'],
+  code: ['guandan', 'shanghai-settlement-atlas', 'earth', 'seaside-delivery', 'pelican-in-motion', 'fireworks-player', 'mindverse', 'cad', 'naoliceshi', 'fireworks-kaleidoscope', 'retro-kaleidoscope', 'mini-games', 'shanghai-time-map'],
 };
 
 
@@ -77,7 +77,7 @@ const historyBookItems: CatalogItem[] = historyBookReports.map((book, index) => 
   href: book.href,
   image: book.coverImage,
   summary: book.subtitle,
-  meta: `历史研究 · 电子书 · ${index === 0 ? '暂定稿' : 'v1.0'}`,
+  meta: `历史研究 · 电子书 · ${book.slug === 'shanghai-municipal-council' ? '审订本' : index === 0 ? '暂定稿' : 'v1.0'}`,
   icon: 'book',
 }));
 

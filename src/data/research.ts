@@ -131,6 +131,16 @@ export const historyBookReports: ResearchReport[] = [
     pages: 204,
     actionLabel: '在线阅读',
   },
+  {
+    slug: 'shanghai-municipal-council', title: '上海工部局史', subtitle: '经费、决策与问责',
+    summary: '从1928年纳税人年会写到战后养老金追索，以会议录、预算决算、报刊和档案交叉核实上海公共租界的市政决定。',
+    date: '2026-12-05', evidenceDate: '2026-12-05', href: '/books/shanghai-municipal-council/',
+    pdf: '/books/shanghai-municipal-council/files/上海工部局史_审订本.pdf',
+    download: '/books/shanghai-municipal-council/files/final.zip', downloadLabel: '下载定稿包',
+    coverImage: '/books/shanghai-municipal-council/cover.webp', coverBackground: '#f6f4ea',
+    kind: '历史研究 · 电子书', format: '审订本 · 77页 · 238条页下注', tags: ['上海市政', '近代史', '在线朗读'],
+    pages: 77, actionLabel: '阅读与朗读',
+  },
 ];
 
 export const research: ResearchReport[] = [
