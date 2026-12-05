@@ -215,11 +215,20 @@ def main() -> int:
     }
 
     # 行情没动就不落地：节假日、周末跑出来的是上一交易日的同一批数字，
-    # 没必要为它多提交一次（generated_at 每次都不同，因此只比行情本身）。
+    # 没必要为它多提交一次、多触发一次整站重建。
+    # 只比价格本身：generated_at 每次都变，asof 偶尔会跳动一分钟，都不算行情变化。
+    def signature(rows):
+        return [
+            (
+                r.get("secid"), r.get("price"), r.get("prev_close"),
+                r.get("change"), r.get("pct"), r.get("amount"), bool(r.get("stale")),
+            )
+            for r in rows
+        ]
+
     if previous and previous.get("updated") == trade_date:
-        same = all(
-            (previous.get(k) or []) == payload[k] for k in ("indexes", "quotes")
-        )
+        same = signature(previous.get("indexes") or []) == signature(payload["indexes"]) and \
+            signature(previous.get("quotes") or []) == signature(payload["quotes"])
         if same and not args.dry_run:
             print(f"行情未变化（{trade_date}），不写入、不提交")
             return 0

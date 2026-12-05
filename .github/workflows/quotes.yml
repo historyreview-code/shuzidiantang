@@ -1,7 +1,7 @@
 name: cockpit-quotes
 
 # 每个交易日 16:30（北京时间，= 08:30 UTC）拉 A 股 + 港股收盘价，
-# 写进 public/cockpit/quotes.json，提交后由 EdgeOne Pages 重建 /cockpit/。
+# 写进 public/cockpit/quotes.json，提交后由 EdgeOne Pages 的 Git 构建重建 /cockpit/。
 on:
   schedule:
     - cron: '30 8 * * 1-5'
@@ -18,7 +18,7 @@ jobs:
   refresh:
     name: 刷新行情快照
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,9 +33,13 @@ jobs:
         run: |
           if git diff --quiet -- public/cockpit/quotes.json; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
-            echo "行情无变化（大概率是节假日或重复运行），不提交。"
+            echo "行情无变化（节假日、重复运行，或收盘价与上一版一致），不提交。"
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
+            DATE=$(python3 -c "import json;print(json.load(open('public/cockpit/quotes.json'))['updated'])")
+            STAMP=$(python3 -c "import json;print(json.load(open('public/cockpit/quotes.json'))['generated_at'])")
+            echo "date=${DATE}" >> "$GITHUB_OUTPUT"
+            echo "stamp=${STAMP}" >> "$GITHUB_OUTPUT"
             git --no-pager diff --stat -- public/cockpit/quotes.json
           fi
 
@@ -44,24 +48,25 @@ jobs:
         run: |
           git config user.name "cockpit-bot"
           git config user.email "cockpit-bot@users.noreply.github.com"
-          DATE=$(python3 -c "import json;print(json.load(open('public/cockpit/quotes.json'))['updated'])")
           git add public/cockpit/quotes.json
-          git commit -m "cockpit: 行情快照 ${DATE}"
+          git commit -m "cockpit: 行情快照 ${{ steps.diff.outputs.date }}"
           git push origin HEAD:main
 
-      # push 会触发 EdgeOne 控制台的 Git 构建；这里再显式确认一次：
-      # 已有同一 commit 的部署就复用，没有就补建，并等到 Success。
-      - name: 确认 EdgeOne 部署完成
+      # push 会触发 EdgeOne 的 Git 构建；这里直接盯线上文件，确认真的更新到位。
+      # 不另建部署：一次构建产物 ~480 MB，账号存储只有 5 GiB，重复构建会把配额顶爆。
+      - name: 等待线上生效
         if: steps.diff.outputs.changed == 'true'
-        continue-on-error: true
-        env:
-          MAKERS_API_TOKEN: ${{ secrets.EDGEONE_PAGES_API_TOKEN }}
-          REUSE_COMMIT_DEPLOYMENT: 'true'
         run: |
-          if [ -z "${MAKERS_API_TOKEN}" ]; then
-            echo "没有 EDGEONE_PAGES_API_TOKEN，跳过显式部署（依赖 push 自动构建）。"
-            exit 0
-          fi
-          export GITHUB_SHA=$(git rev-parse HEAD)
-          export GITHUB_REF_NAME=main
-          node scripts/guandan/deploy-git.mjs
+          WANT="${{ steps.diff.outputs.stamp }}"
+          URL="https://shuzidiantang.com/cockpit/quotes.json"
+          for i in $(seq 1 40); do
+            GOT=$(curl -fsS -m 20 "$URL?cb=$RANDOM" | python3 -c "import json,sys;print(json.load(sys.stdin).get('generated_at',''))" 2>/dev/null || echo "")
+            echo "[$i/40] 线上 updated=$GOT 期望=$WANT"
+            if [ "$GOT" = "$WANT" ]; then
+              echo "✅ 线上行情已更新到 $WANT"
+              exit 0
+            fi
+            sleep 20
+          done
+          echo "::error::等了约 13 分钟线上仍未生效，请到 EdgeOne 控制台看这条 commit 的构建日志（常见原因：账号存储超 5 GiB）"
+          exit 1
