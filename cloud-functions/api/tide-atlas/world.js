@@ -7,9 +7,14 @@ export async function onRequest({request, env = {}}) {
   if (!['GET','POST'].includes(request.method)) return failure(405,'不支持此请求方法。');
   try {
     const target = new URL('/api/tide-atlas/world',endpoint);
-    const hostname=new URL(request.url).hostname;
-    if(target.hostname==='room.shuzidiantang.com' && !['shuzidiantang.com','www.shuzidiantang.com'].includes(hostname))
-      return failure(403,'请从数字殿堂正式游戏厅进入这份公共海图。');
+    // EdgeOne's function URL can use an internal host, even on the production domain.
+    const caller=request.headers.get('Origin') || request.headers.get('Referer');
+    if(target.hostname==='room.shuzidiantang.com' && caller){
+      let site;
+      try{site=new URL(caller).origin;}catch{return failure(403,'请求来源无效。');}
+      if(!['https://shuzidiantang.com','https://www.shuzidiantang.com'].includes(site))
+        return failure(403,'请从数字殿堂正式游戏厅进入这份公共海图。');
+    }
     if (target.protocol !== 'https:') return failure(503,'海图源站需要 HTTPS。');
     const query = new URL(request.url).searchParams;
     for (const field of ['volume','tile','before','view','scope']) if (query.has(field)) target.searchParams.set(field,query.get(field));
