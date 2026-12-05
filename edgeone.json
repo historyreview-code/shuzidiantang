@@ -10,6 +10,16 @@
   },
   "redirects": [
     {
+      "source": "/seaside-delivery/*",
+      "destination": "/works/",
+      "statusCode": 302
+    },
+    {
+      "source": "/seaside-delivery/",
+      "destination": "/works/",
+      "statusCode": 302
+    },
+    {
       "source": "/games/retro-kaleidoscope/*",
       "destination": "/games/",
       "statusCode": 302

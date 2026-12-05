@@ -34,7 +34,6 @@ const urls = [
   ['/clay/', 'monthly', '0.7'],
   ['/cad/', 'monthly', '0.7'],
   ['/dataism/', 'monthly', '0.7'],
-  ['/seaside-delivery/', 'monthly', '0.8'],
   ['/autumn-train/', 'monthly', '0.8'],
   ['/travel/', 'monthly', '0.7'],
   ['/travel/films/', 'monthly', '0.4'],

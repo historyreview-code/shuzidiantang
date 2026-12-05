@@ -35,7 +35,7 @@ export interface CatalogGroup {
 
 const byId = new Map(works.map((work) => [work.id, work] as const));
 const icons: Record<string, string> = {
-  'shanghai-settlement-atlas': 'map', 'seaside-delivery': 'route', mindverse: 'book',
+  'shanghai-settlement-atlas': 'map', mindverse: 'book',
   'don-quixote-podcast': 'headphones', 'math-beauty-astra': 'spark', electricity: 'bolt', 'autumn-train': 'route',
   guandan: 'game', cad: 'layers', naoliceshi: 'grid', 'mini-games': 'game', 'mini-games': 'game',
   'japan-sea-war': 'map', 'babylon-tower': 'play', 'single-bit-error': 'play', droplet: 'play',
@@ -56,7 +56,7 @@ const workItem = (id: string): CatalogItem => {
 const groups: Record<string, string[]> = {
   screen: ['sisyphus-two-versions', 'japan-sea-war', 'don-quixote-podcast', 'babylon-tower', 'single-bit-error', 'droplet', 'math-beauty-astra', 'electricity', 'autumn-train'],
   // 掼蛋排第一；黄河·改道两千年移到专题研究组。
-  code: ['guandan', 'shanghai-settlement-atlas', 'seaside-delivery', 'pelican-in-motion', 'mindverse', 'cad', 'naoliceshi', 'mini-games', 'shanghai-time-map'],
+  code: ['guandan', 'shanghai-settlement-atlas', 'pelican-in-motion', 'mindverse', 'cad', 'naoliceshi', 'mini-games', 'shanghai-time-map'],
 };
 
 
