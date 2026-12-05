@@ -64,6 +64,8 @@ jobs:
           git config user.email "cockpit-bot@users.noreply.github.com"
           git add public/cockpit/quotes.json
           git commit -m "cockpit: 行情快照 ${{ steps.diff.outputs.date }}"
+          # 仓库还有其他自动化在提交，先 rebase 再推，避免 non-fast-forward 白跑一趟
+          git pull --rebase origin main
           git push origin HEAD:main
 
       # push 会触发 EdgeOne 的 Git 构建；这里直接盯线上文件，确认真的更新到位。
