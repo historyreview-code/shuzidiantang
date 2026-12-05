@@ -29,7 +29,7 @@ dialog{width:min(420px,calc(100% - 28px));max-height:88dvh;overflow:auto;border:
 .crew-list{list-style:none;margin:4px 0 12px;padding:0}.crew-list li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;margin:0;border-top:1px solid var(--border)}
 .crew-list li>div{min-width:0;overflow-wrap:anywhere}.crew-detail{display:block;color:var(--muted);font-size:13px}.crew-list small{color:#5a705c}
 .crew-pins,.beat-pages{display:none}.live-3d .crew-pins{display:block;position:absolute;inset:0;overflow:hidden;pointer-events:none}
-.crew-pins span{position:absolute;transform:translate(-5%,-100%);background:#155f58;color:white;border:1.5px solid #f3efd0;border-radius:50% 50% 50% 15%;font:700 12px/18px var(--mono);min-width:20px;padding:0 3px;text-align:center}
+.crew-pins button{pointer-events:auto;cursor:pointer;position:absolute;transform:translate(-5%,-100%);background:#155f58;color:white;border:1.5px solid #f3efd0;border-radius:50% 50% 50% 15%;font:700 12px/18px var(--mono);min-width:20px;padding:0 3px;text-align:center}
 #flat-crew circle{fill:#155f58;stroke:#fff6d1;stroke-width:1.6}#flat-crew text{fill:white;text-anchor:middle;font:bold 10px var(--mono)}
 @media(pointer:coarse){.live-3d .ocean-canvas{touch-action:pan-y pinch-zoom}}
 @media(max-width:680px){
@@ -48,3 +48,16 @@ dialog{width:min(420px,calc(100% - 28px));max-height:88dvh;overflow:auto;border:
   .piano-grid button{height:40px}.piano-grid[data-page="0"] [data-half="1"],.piano-grid[data-page="1"] [data-half="0"]{display:none}
   #pigments button{width:32px;height:32px}#paint-canvas{width:min(100%,288px)}
 }
+
+.crew-pins button::before{content:"";position:absolute;inset:-10px}
+#flat-crew [role=button]{cursor:pointer}
+#flat-crew .pin-hit{fill:transparent;stroke:none}
+.live-3d #flat-crew{display:none}
+#mail-button{min-height:44px;border:0;background:transparent;color:#295b50;font:inherit;font-weight:650;white-space:nowrap}
+#mail-count{display:inline-block;padding:1px 5px;border-radius:12px;background:#236050;color:#fff;font-size:12px}
+#crew-here{margin:5px 0;min-height:40px}
+#letter-form{margin-top:16px}
+#letter-form label{display:block;margin-bottom:6px}
+.mail-list p{white-space:pre-wrap;overflow-wrap:anywhere;margin:5px 0}
+.crew-list li>button{flex-shrink:0}
+@media(max-width:420px){.voyage-bar{flex-wrap:wrap}.course-label select{width:clamp(90px,30vw,120px)}}

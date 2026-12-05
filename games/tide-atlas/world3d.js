@@ -70,7 +70,7 @@ export function createWorld(stage,onSelect){
   const crewLayer=stage.querySelector('.crew-pins'),crewPoint=new T.Vector3();
   function positionVisitors(){
     for(const pin of crewLayer.children){
-      const t=model?.byId.get(pin.dataset.tile);
+      const t=model?.byId.get(pin.dataset.crewTile);
       if(!t){pin.hidden=true;continue;}
       crewPoint.set(t.x+.32,t.y+1.55,t.z).project(camera);
       pin.hidden=Math.abs(crewPoint.x)>1 || Math.abs(crewPoint.y)>1;
@@ -82,7 +82,8 @@ export function createWorld(stage,onSelect){
     if(crewLayer.dataset.signature===signature)return;
     crewLayer.dataset.signature=signature;
     crewLayer.replaceChildren(...Array.from(groups,([id,count])=>{
-      const pin=document.createElement('span');pin.dataset.tile=id;pin.textContent=count;return pin;
+      const pin=document.createElement('button');pin.type='button';pin.dataset.crewTile=id;pin.textContent=count;
+      pin.setAttribute('aria-label','联系 '+id+' 的 '+count+' 位岛友');return pin;
     }));
     positionVisitors();
   }

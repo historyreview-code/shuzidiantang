@@ -1,5 +1,6 @@
 import {visibleChart,chartName,terrainNames,DAILY_INK,BEACON_GOAL} from './charts.js';
 import {checkText,charCount} from './wording.js';
+import {setupMail} from './mail.js';
 import {setupCrew} from './crew.js';
 import {openStudio,openGallery,stopMusic} from './studio.js';
 import {openBuild,openProperty,openMarket,openRanking,professions} from './harbor.js';
@@ -45,11 +46,11 @@ function markCrew(positions){
   if(layer && state){
     layer.innerHTML=visibleChart(state).filter(t=>groups.has(t.id)).map(t=>{
       const {x,y}=point(t);
-      return '<g transform="translate('+(x+15)+' '+(y-14)+')"><circle r="9"/><text y="3.7">'+groups.get(t.id)+'</text></g>';
+      return '<g data-crew-tile="'+t.id+'" role="button" tabindex="0" aria-label="联系 '+t.id+' 的 '+groups.get(t.id)+' 位岛友" transform="translate('+(x+15)+' '+(y-14)+')"><circle class="pin-hit" r="17"/><circle r="9"/><text y="3.7">'+groups.get(t.id)+'</text></g>';
     }).join('');
   }
   const here=groups.get(selected) || 0;
-  $('crew-here').textContent=here?'另有 '+here+' 人正在看这里':'';
+  $('crew-here').textContent=here?'联系这里的 '+here+' 位岛友 ›':'';
   $('crew-here').hidden=!here;
 }
 function updateCourse(tiles){
@@ -65,10 +66,16 @@ function updateCourse(tiles){
   select.value=selected;select.disabled=false;
 }
 $('course').onchange=e=>focusTile(e.target.value);
+const currentCrew=()=>state && connected?{key,volume:state.volume,tile:selected,badge:state.me.badge}:null;
+const mail=setupMail({current:currentCrew,request,open:openDialog,badge,randomHex});
 const crewChanged=setupCrew({
-  page:randomHex(),current:()=>state && connected?{key,volume:state.volume,tile:selected,badge:state.me.badge}:null,
+  page:randomHex(),current:currentCrew,mail,
   request,open:openDialog,badge,title:tileTitle,mark:markCrew,
   go:id=>{if(!tileTitle(id))return;modal.close();focusTile(id);$('map-stage').scrollIntoView({block:'center'});}
+});
+$('crew-here').onclick=()=>mail.atTile(selected);
+$('map-stage').addEventListener('click',e=>{
+  const pin=e.target.closest('[data-crew-tile]');if(pin)mail.atTile(pin.dataset.crewTile);
 });
 $('map-stage').addEventListener('flat-map',()=>{world3d=null;$('reset-view').hidden=true;mapZoom=false;$('zoom').textContent='放大海图';});
 import('./world3d.js').then(({createWorld})=>{
@@ -206,6 +213,8 @@ async function refresh(target=volume,manual=false) {
 }
 $('chart').addEventListener('click',e=>{const id=e.target.closest('[data-tile]')?.dataset.tile;if(id)focusTile(id);});
 $('chart').addEventListener('keydown',e=>{
+  const pin=e.target.closest('[data-crew-tile]');
+  if(pin && ['Enter',' '].includes(e.key)){e.preventDefault();mail.atTile(pin.dataset.crewTile);return;}
   if(!state || !['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Enter',' '].includes(e.key))return;
   e.preventDefault();
   if(['Enter',' '].includes(e.key)){if(!$('action').disabled)$('action').focus();return;}
@@ -282,7 +291,7 @@ $('passport').onclick=()=>{
     (state.economy?'<p>金币 '+state.economy.mine.balance+' · '+(professions(state.economy.mine.counts).join('、') || '群岛新人')+'</p>':'')+
     (state.economy?'<button id="passport-collection" class="tool">我的收藏</button>':'')+
     (state.me.souvenirs?.length?'<details><summary>潮岛纪念章 · '+state.me.souvenirs.length+'</summary><ul class="souvenirs">'+state.me.souvenirs.map(i=>'<li>'+esc(i.stamp+' · '+i.title+' · '+i.event.slice(-10))+'</li>').join('')+'</ul></details>':'')+
-    (known?'<details><summary>查看我的航海密钥</summary><p>请私下保存。持有密钥的人可以使用这本护照。</p><code>'+key.match(/.{4}/g).join('-')+'</code><button class="tool" id="copy-key">复制密钥</button></details>':'')+
+    ('<details><summary>查看我的航海密钥</summary><p>请私下保存。持有密钥的人可以使用这本护照。</p><code>'+key.match(/.{4}/g).join('-')+'</code><button class="tool" id="copy-key">复制密钥</button></details>')+
     '<details><summary>恢复已有护照</summary><form id="restore"><label for="recovery">另一台设备的航海密钥</label><input id="recovery" autocapitalize="off" autocomplete="off" spellcheck="false" type="password" required><p>'+(known?'恢复后本机将切换护照，请先保存当前密钥。':'输入已在其他设备生效的密钥。')+'</p><div class="error" id="restore-error" role="alert"></div><button class="primary" type="submit">恢复护照</button></form></details>');
   if($('passport-collection'))$('passport-collection').onclick=()=>openGallery(lifeContext(),'owned');
   if($('copy-key'))$('copy-key').onclick=async()=>{if(await copyOrReveal(key.match(/.{4}/g).join('-'),'航海密钥'))$('copy-key').textContent='已复制';};
@@ -290,9 +299,9 @@ $('passport').onclick=()=>{
     const recovered=$('recovery').value.trim().toLowerCase().replace(/[\s-]/g,'');
     if(!/^[0-9a-f]{32}$/.test(recovered)){$('restore-error').textContent='请输入完整的 32 位密钥。';return;}
     const button=e.currentTarget.querySelector('button');button.disabled=true;
-    try{const result=await request(volume,recovered);if(!result.me.known)throw Error('没有找到这本护照，请核对密钥。');
+    try{const result=await request(volume,recovered);if(!result.me.known && !result.me.canRecover)throw Error('没有找到这本护照，请核对密钥。');
       ++serial;key=recovered;storage?.setItem(prefix+'key',key);storage?.setItem(prefix+'name',result.me.name);state=result;connected=true;
-      modal.close();paint();notice('护照已恢复，欢迎回来，'+result.me.name+'。');}
+      modal.close();paint();notice(result.me.name?'护照已恢复，欢迎回来，'+result.me.name+'。':'护照已恢复，可以打开航海信箱了。');}
     catch(err){if($('restore-error'))$('restore-error').textContent=err.message;}
     finally{button.disabled=false;}
   };

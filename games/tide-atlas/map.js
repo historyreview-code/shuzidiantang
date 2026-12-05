@@ -75,7 +75,7 @@ export function renderMap(svg,state,selected) {
   <g class="sea-label" pointer-events="none"><text x="268" y="30">北 岬</text><text x="697" y="242">白 帆 湾</text><text x="66" y="372">西 锚 地</text><text x="547" y="411">南 星 海</text></g>
   <use href="#boat" transform="translate(121 223) scale(.95)"/><use href="#boat" transform="translate(626 323) scale(.65)"/>
   <g transform="translate(45 407)" fill="none" stroke="#557c6c" stroke-width="1.1"><path d="M0-3v6m0-3h48m-24-3v6m24-6v6"/><path d="M0 0h24" stroke-width="3"/></g>
-  <text x="104" y="410" class="map-small">2 海里</text><g id="flat-crew" aria-hidden="true" pointer-events="none"></g>`;
+  <text x="104" y="410" class="map-small">2 海里</text><g id="flat-crew"></g>`;
 }
 export function landscape(terrain) {
   // This separate miniature uses the symbols defined in the live chart.
