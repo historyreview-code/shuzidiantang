@@ -42,7 +42,7 @@ export const works = [
   {
     id: 'shanghai-settlement-atlas', title: '上海租界历史图册', eyebrow: '历史地图 · 交互图册',
     href: '/works/shanghai-settlement-atlas/', image: '/works/shanghai-settlement-atlas/cover.webp',
-    summary: '按年代点读十一幅上海租界地图，循街段查找史料，在同一尺度上对读1937—1938年与1941年的管制和通行。',
+    summary: '点读十一幅地图，沿沪西界外道路查原图，从四行仓库看苏州河两岸，并叠看1937—1938年与1941年的管制和通行。',
     tags: ['十一幅地图', '战时叠图', '图说朗读'], status: '交互作品',
   },
   {

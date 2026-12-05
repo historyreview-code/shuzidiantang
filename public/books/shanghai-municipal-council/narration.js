@@ -14,7 +14,7 @@
   function cancelDevice(){++deviceSession;deviceMode=false;devicePaused=false;if(available())window.speechSynthesis.cancel();audio.hidden=false;audio.style.display=''}
   async function speakOnDevice(i,token){
     if(!available())throw Error('no local voice');
-    if(!deviceText)deviceText=fetch('/books/shanghai-municipal-council/narration-text.json').then(r=>{if(!r.ok)throw Error('text');return r.json()}).catch(e=>{deviceText=null;throw e});
+    if(!deviceText)deviceText=fetch('/books/shanghai-municipal-council/narration-text.json?v=road-sihang').then(r=>{if(!r.ok)throw Error('text');return r.json()}).catch(e=>{deviceText=null;throw e});
     const text=(await deviceText)[segments.options[i].value];if(token!==epoch)return;
     const parts=(text.match(/[^。！？；，、\n]+[。！？；，、\n]*/g)||[text]).flatMap(s=>s.match(/[\s\S]{1,75}/g)||[]);
     const sc=++deviceSession;deviceMode=true;devicePaused=false;audio.style.display='none';start.disabled=false;start.textContent='暂停';stop.disabled=false;
@@ -46,8 +46,8 @@
     const key = voice.value + '/' + id;
     if (!pending.has(key)) {
       const controller = new AbortController();
-      const fixed = voice.value === 'default' && ['intro-01','map-01-1','map-07-1'].includes(id);
-      const url = fixed ? '/books/shanghai-municipal-council/samples/' + id + '.mp3' : '/api/shanghai/speech?' + new URLSearchParams({block:id,voice:voice.value,v:'20261205a'});
+      const fixed = voice.value === 'default' && ["intro-01","map-01-1"].includes(id);
+      const url = fixed ? '/books/shanghai-municipal-council/samples/' + id + '.mp3' : '/api/shanghai/speech?' + new URLSearchParams({block:id,voice:voice.value,v:'20261205b-road-sihang'});
       const promise = fetch(url, {signal: controller.signal})
         .then(resp => {if (!resp.ok || !resp.headers.get('content-type')?.includes('audio')) throw Error('audio');return resp.blob()});
       pending.set(key, {controller, promise});
