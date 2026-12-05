@@ -18,10 +18,15 @@ const chapters = [
       <div class="film-meta"><span>2026.09.29</span><span>5 分 30 秒</span><span>满幅 1080p · 重制版 v5</span></div>
     </header>
     <section class="screening" aria-label="单比特错误放映厅">
-      <video id="single-bit-player" controls playsinline preload="metadata" poster="/films/single-bit-error/poster-v5.webp" data-source={film} aria-label="播放单比特错误，五分半中文科幻短片" aria-describedby="film-caption"></video>
-      <noscript><p class="playback-error">请启用 JavaScript，或使用支持流媒体播放的浏览器<a href={film}>打开影片</a>。</p></noscript>
-      <div class="screening-caption" id="film-caption"><span>开启声音，留一点时间给这个故事。</span><a href="/films/single-bit-error/captions-zh-v5.srt" download>下载中文字幕 ↓</a></div>
-      <p class="playback-error" id="playback-error" hidden>影片暂未加载成功，请刷新后重试。也可以<a href={film}>直接打开播放地址</a>。</p>
+      <a class="bili-cta" href="https://space.bilibili.com/13483307" target="_blank" rel="noopener" aria-label="到 B 站观看本站作品（站内不再托管视频）" style="display:block;position:relative;aspect-ratio:16 / 9;overflow:hidden;border-radius:16px;text-decoration:none;background:#050810">
+        <img src="/films/single-bit-error/poster-v5.webp" alt="单比特错误 · 五分半中文科幻短片" loading="lazy" style="width:100%;height:100%;object-fit:cover;display:block;opacity:.6" />
+        <span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center">
+          <span style="display:inline-flex;align-items:center;gap:10px;padding:12px 22px;border-radius:999px;background:rgba(6,10,20,.74);border:1px solid rgba(255,255,255,.35);color:#fff;font:600 15px/1.4 system-ui,-apple-system,'PingFang SC',sans-serif;box-shadow:0 12px 40px rgba(0,0,0,.45)">▶ 在 B 站观看</span>
+        </span>
+        <span style="position:absolute;left:14px;right:14px;bottom:12px;color:rgba(255,255,255,.7);font:12px/1.5 system-ui,-apple-system,'PingFang SC',sans-serif">站内不再托管视频 · 完整片与更多作品在 B 站</span>
+      </a>
+      
+      <div class="screening-caption" id="film-caption"><span>开启声音，留一点时间给这个故事。</span><a href="https://space.bilibili.com/13483307" target="_blank" rel="noopener">去 B 站看完整片 ↗</a>。</p>
     </section>
     <section class="film-chapters" aria-labelledby="chapters-title">
       <div class="section-head"><div><span class="kicker">四个时刻 · Chapters</span><h2 id="chapters-title">从记忆走向确信</h2></div></div>
@@ -39,8 +44,7 @@ const chapters = [
       <p>泰勒爱莉迪娅，却无法分享她的信仰。失去她以后，他试图从物质、记忆与偶然中寻找答案。多年后，一次短暂的领悟，又让他面对更难回答的问题：为什么记得，并不等于相信？</p>
       <p>本片从英文原作重新编写中文对白，以绘画镜头、有限动作和程序动画展开叙事。脑内“一比特错误”是人物的推测与文学比喻；天使通过主观光影呈现，保留解释之外的余地。</p>
       <p class="credit">原作：Ken Liu（刘宇昆），<a href="https://thoughtcrime.crummy.com/2009/Error.html" target="_blank" rel="noopener noreferrer">Single-Bit Error</a>，Thoughtcrime Experiments 2009。本片为非商业中文再创作，未使用出版中文译文；原画由 AI 辅助生成；47 段中文对白使用火山引擎 Seed TTS 2.0 分角色合成，女儿两句换声线重录；五段原创生成配乐依叙事剪辑，告别、追问和终场保留声音留白。原作与本改编按 <a href="https://creativecommons.org/licenses/by-nc-sa/2.5/" target="_blank" rel="noopener noreferrer">CC BY-NC-SA 2.5</a> 共享。分享及再创作须保留署名、来源、改编说明与许可。本片不表示原作者参与或背书。</p>
-      <div class="film-resources"><a href="/films/single-bit-error/script-zh-v5.md" download>中文改编剧本 ↓</a><a href="/films/single-bit-error/credits-v5.md" download>完整署名与许可 ↓</a></div>
-      <a class="button" href="/works/">返回作品馆 →</a>
+      <div class="film-resources"><a href="https://space.bilibili.com/13483307" target="_blank" rel="noopener">去 B 站看完整片 ↗</a>
     </section>
   </main>
 </BaseLayout>

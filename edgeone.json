@@ -10,6 +10,31 @@
   },
   "redirects": [
     {
+      "source": "/games/retro-kaleidoscope/*",
+      "destination": "/games/",
+      "statusCode": 302
+    },
+    {
+      "source": "/games/retro-kaleidoscope/",
+      "destination": "/games/",
+      "statusCode": 302
+    },
+    {
+      "source": "/games/fireworks-kaleidoscope.html",
+      "destination": "/games/",
+      "statusCode": 302
+    },
+    {
+      "source": "/fireworks/*",
+      "destination": "/games/",
+      "statusCode": 302
+    },
+    {
+      "source": "/fireworks/",
+      "destination": "/games/",
+      "statusCode": 302
+    },
+    {
       "source": "/earth/",
       "destination": "/",
       "statusCode": 302

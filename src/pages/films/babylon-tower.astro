@@ -18,10 +18,15 @@ const chapters = [
       <div class="film-meta"><span>2026.09.28</span><span>3 分 10 秒</span><span>1080p · 中文配音 · v11</span></div>
     </header>
     <section class="screening" aria-label="巴比伦塔放映厅">
-      <video id="babylon-player" controls playsinline preload="metadata" poster="/films/babylon-tower/poster-v11.webp" data-source={film} aria-label="播放巴比伦塔，三分十秒科幻绘画短片" aria-describedby="film-caption"></video>
-      <noscript><p class="playback-error">请启用 JavaScript，或使用支持流媒体播放的浏览器<a href={film}>打开影片</a>。</p></noscript>
-      <div class="screening-caption" id="film-caption"><span>开启声音，留一点时间给这个故事。</span><a href="/films/babylon-tower/captions-zh-v11.srt" download>下载中文字幕 ↓</a></div>
-      <p class="playback-error" id="playback-error" hidden>影片暂未加载成功，请刷新后重试。也可以<a href={film}>直接打开播放地址</a>。</p>
+      <a class="bili-cta" href="https://space.bilibili.com/13483307" target="_blank" rel="noopener" aria-label="到 B 站观看本站作品（站内不再托管视频）" style="display:block;position:relative;aspect-ratio:16 / 9;overflow:hidden;border-radius:16px;text-decoration:none;background:#050810">
+        <img src="/films/babylon-tower/poster-v11.webp" alt="巴比伦塔 · 三分十秒科幻绘画短片" loading="lazy" style="width:100%;height:100%;object-fit:cover;display:block;opacity:.6" />
+        <span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center">
+          <span style="display:inline-flex;align-items:center;gap:10px;padding:12px 22px;border-radius:999px;background:rgba(6,10,20,.74);border:1px solid rgba(255,255,255,.35);color:#fff;font:600 15px/1.4 system-ui,-apple-system,'PingFang SC',sans-serif;box-shadow:0 12px 40px rgba(0,0,0,.45)">▶ 在 B 站观看</span>
+        </span>
+        <span style="position:absolute;left:14px;right:14px;bottom:12px;color:rgba(255,255,255,.7);font:12px/1.5 system-ui,-apple-system,'PingFang SC',sans-serif">站内不再托管视频 · 完整片与更多作品在 B 站</span>
+      </a>
+      
+      <div class="screening-caption" id="film-caption"><span>开启声音，留一点时间给这个故事。</span><a href="https://space.bilibili.com/13483307" target="_blank" rel="noopener">去 B 站看完整片 ↗</a>。</p>
     </section>
     <section class="film-chapters" aria-labelledby="chapters-title">
       <div class="section-head"><div><span class="kicker">四段旅程 · Chapters</span><h2 id="chapters-title">从大地，到天空的边界</h2></div></div>
@@ -39,8 +44,7 @@ const chapters = [
       <p>巴比伦人建起通向天空的巨塔。一位矿工受雇登顶，穿过云层、越过太阳，去挖开天穹的石层。当洪水从石中涌出，退路封闭，他在黑暗中失去了方向。</p>
       <p>本片以古老传说的语气、劳动者的目光和拟古器乐展开叙事。砖石、亚麻与日常劳作构成塔上的生活；结尾借鉴阿拉伯手抄本的彩绘卷轴，让天地在古老的宇宙想象中重新相邻。</p>
       <p class="credit">原作：特德·姜《巴比伦塔》（Tower of Babylon）。本片为非官方改编动画练习，原作权利归原作者及相关权利人所有，不表示原作者参与或背书。画面由 AI 辅助生成并进行动画合成；中文配音使用 MiniMax，配乐使用火山引擎音乐生成并按剧情编排。</p>
-      <div class="film-resources"><a href="/films/babylon-tower/credits.md" download>制作署名 ↓</a></div>
-      <a class="button" href="/works/">返回作品馆 →</a>
+      <div class="film-resources"><a href="https://space.bilibili.com/13483307" target="_blank" rel="noopener">去 B 站看完整片 ↗</a>
     </section>
   </main>
 </BaseLayout>

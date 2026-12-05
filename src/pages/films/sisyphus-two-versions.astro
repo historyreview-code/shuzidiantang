@@ -61,22 +61,18 @@ const rows = [
             </div>
           </div>
           <div class="screening">
-            <video
-              id={`player-${v.id}`}
-              controls
-              playsinline
-              preload="metadata"
-              poster={v.poster}
-              src={v.src}
-              data-video={v.id}
-              aria-label={`播放西西弗斯 ${v.name}，${v.meta}`}
-              aria-describedby={`note-${v.id}`}
-            ></video>
-            <p class="playback-error" id={`error-${v.id}`} hidden>这一版没加载成功，可以<a href={v.src}>直接打开 MP4</a>。</p>
+            <a class="bili-cta" href="https://space.bilibili.com/13483307" target="_blank" rel="noopener" aria-label="到 B 站观看本站作品（站内不再托管视频）" style="display:block;position:relative;aspect-ratio:16 / 9;overflow:hidden;border-radius:16px;text-decoration:none;background:#050810">
+        <img src={v.poster} alt="西西弗斯 · 永劫回归" loading="lazy" style="width:100%;height:100%;object-fit:cover;display:block;opacity:.6" />
+        <span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center">
+          <span style="display:inline-flex;align-items:center;gap:10px;padding:12px 22px;border-radius:999px;background:rgba(6,10,20,.74);border:1px solid rgba(255,255,255,.35);color:#fff;font:600 15px/1.4 system-ui,-apple-system,'PingFang SC',sans-serif;box-shadow:0 12px 40px rgba(0,0,0,.45)">▶ 在 B 站观看</span>
+        </span>
+        <span style="position:absolute;left:14px;right:14px;bottom:12px;color:rgba(255,255,255,.7);font:12px/1.5 system-ui,-apple-system,'PingFang SC',sans-serif">站内不再托管视频 · 完整片与更多作品在 B 站</span>
+      </a>
+            
           </div>
           <div class="panel-meta">
             <span>{v.meta}</span>
-            <a href={v.src} download={`西西弗斯·${v.name}.mp4`}>下载 MP4 ↓</a>
+            <a href="https://space.bilibili.com/13483307" target="_blank" rel="noopener">去 B 站看完整片 ↗</a>
           </div>
           <p class="panel-line">{v.line}</p>
           <p class="panel-note" id={`note-${v.id}`}>{v.note}</p>

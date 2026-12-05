@@ -31,11 +31,17 @@ const chapters = [
       <div class="screen-column">
         <div class="phone">
           <div class="phone-bar"><span>A SHORT HISTORY OF ELECTRICITY</span><span>01:35</span></div>
-          <video id="electricity-player" controls playsinline preload="metadata" poster={poster} data-source={film} aria-label="播放电 · 从琥珀到星火，95 秒竖屏科学动画" aria-describedby="film-caption"></video>
-          <noscript><p class="playback-error">请启用 JavaScript，或<a href={mp4}>直接打开轻量版 MP4</a>。</p></noscript>
+          <a class="bili-cta" href="https://space.bilibili.com/13483307" target="_blank" rel="noopener" aria-label="到 B 站观看本站作品（站内不再托管视频）" style="display:block;position:relative;aspect-ratio:9 / 16;overflow:hidden;border-radius:16px;text-decoration:none;background:#050810">
+        <img src={poster} alt="电 · 从琥珀到星火（竖屏）" loading="lazy" style="width:100%;height:100%;object-fit:cover;display:block;opacity:.6" />
+        <span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center">
+          <span style="display:inline-flex;align-items:center;gap:10px;padding:12px 22px;border-radius:999px;background:rgba(6,10,20,.74);border:1px solid rgba(255,255,255,.35);color:#fff;font:600 15px/1.4 system-ui,-apple-system,'PingFang SC',sans-serif;box-shadow:0 12px 40px rgba(0,0,0,.45)">▶ 在 B 站观看</span>
+        </span>
+        <span style="position:absolute;left:14px;right:14px;bottom:12px;color:rgba(255,255,255,.7);font:12px/1.5 system-ui,-apple-system,'PingFang SC',sans-serif">站内不再托管视频 · 完整片与更多作品在 B 站</span>
+      </a>
+          
         </div>
-        <div class="screening-caption" id="film-caption"><span>建议开启声音 · 1 分 35 秒</span><a href={mp4} download="电·从琥珀到星火.mp4">下载轻量版 MP4（8.9 MB）↓</a></div>
-        <p class="playback-error" id="playback-error" hidden>视频暂未加载成功。可以<a href={mp4}>直接打开轻量版 MP4</a>，或稍后重新播放。</p>
+        <div class="screening-caption" id="film-caption"><span>建议开启声音 · 1 分 35 秒</span><a href="https://space.bilibili.com/13483307" target="_blank" rel="noopener">去 B 站看完整片 ↗</a></div>
+        
       </div>
 
       <aside class="stage-aside">
@@ -65,12 +71,8 @@ const chapters = [
         <figcaption>从暴风雨到夜地球：八个章节的画面总览。</figcaption>
       </figure>
       <div class="film-resources">
-        <a href={mp4} download="电·从琥珀到星火.mp4">下载轻量版 MP4（8.9 MB）↓</a>
-        <a href="/films/electricity/captions-zh.srt" download>下载中文字幕 ↓</a>
-        <a href="/films/electricity/storyboard.webp" target="_blank" rel="noopener">查看章节总览 ↗</a>
-        <a href="/films/electricity/credits.md" download>制作署名与技术说明 ↓</a>
-      </div>
-      <a class="button" href="/works/">返回作品馆 →</a>
+        <a href="https://space.bilibili.com/13483307" target="_blank" rel="noopener">去 B 站看完整片 ↗</a>
+        <a href="https://space.bilibili.com/13483307" target="_blank" rel="noopener">去 B 站看完整片 ↗</a>
     </section>
   </main>
 </BaseLayout>
