@@ -1,4 +1,4 @@
-import {escapeHTML as esc} from './map.mjs';
+import {escapeHTML as esc} from './map.js';
 const $=id=>document.getElementById(id);
 const activity={claim:'命名地标',note:'留下题签',edit:'修改题签',stamp:'到访盖章',light:'为灯塔添灯',land:'登陆潮岛',fence:'筑起木篱',poem:'发表诗作',music:'发表乐曲',art:'发表画作',build:'建成建筑',buy:'购买建筑',offer:'挂牌建筑',withdraw:'撤下建筑挂牌',workBuy:'收藏作品'};
 

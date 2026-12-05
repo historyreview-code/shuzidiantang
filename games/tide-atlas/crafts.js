@@ -1,4 +1,4 @@
-import {checkText} from './wording.mjs';
+import {checkText} from './wording.js';
 export const disciplines={poem:'诗作',music:'乐曲',art:'画作'};
 export const rewards={claim:8,stamp:2,light:4,note:3,land:10,creation:6,fence:5};
 export const palette=['#f9f2dd','#263c51','#368a85','#80b995','#ebc36c','#cf7953','#9f586c','#759dc1','#535478'];

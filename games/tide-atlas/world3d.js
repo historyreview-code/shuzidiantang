@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.min.js';
-import {islandTerrain} from './terrain.mjs';
+import {islandTerrain} from './terrain.js';
 
 const seaPalette={winter:['#396e89','#9edbc5'],spring:['#4295a0','#88cfc1'],summer:['#31899a','#78d0bf'],autumn:['#508b92','#9ac7af']};
 function water(){

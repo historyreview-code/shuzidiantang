@@ -1,6 +1,6 @@
 import * as T from './vendor/three.module.min.js';
-import {visibleChart,noise} from './charts.mjs';
-import {roofs} from './crafts.mjs';
+import {visibleChart,noise} from './charts.js';
+import {roofs} from './crafts.js';
 
 const tau=Math.PI*2;
 const hex=Math.sqrt(3);

@@ -1,4 +1,4 @@
-import {visibleChart,chartName,noise,terrainNames,BEACON_GOAL} from './charts.mjs';
+import {visibleChart,chartName,noise,terrainNames,BEACON_GOAL} from './charts.js';
 
 const palettes = {meadow:['#bcc997','#c9cf9f','#c5ce9e'],grove:['#a9bf91','#b4c69a','#afc49a'],rock:['#c1c1a7','#c8c7ad','#c1c5aa'],dune:['#e0cda0','#dfd0a7','#e2d2a6'],tower:['#dec994','#d6c592','#dbc496']};
 const seasons={

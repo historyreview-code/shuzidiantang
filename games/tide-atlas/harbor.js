@@ -1,5 +1,5 @@
-import {blueprints,roofs,rewards} from './crafts.mjs';
-import {escapeHTML as esc} from './map.mjs';
+import {blueprints,roofs,rewards} from './crafts.js';
+import {escapeHTML as esc} from './map.js';
 const $=id=>document.getElementById(id);
 function sketch(style,roof,angle){
   const paint=roofs[roof][1],mirror=angle%2?'translate(192 0) scale(-1 1)':'';

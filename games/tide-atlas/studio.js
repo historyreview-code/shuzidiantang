@@ -1,7 +1,7 @@
-import {palette,beats,noteNames,voices,artSize,workData,disciplines,workRoyalty} from './crafts.mjs';
-import {checkText} from './wording.mjs';
-import {escapeHTML as esc} from './map.mjs';
-import {setAuditionActive} from './soundtrack.mjs';
+import {palette,beats,noteNames,voices,artSize,workData,disciplines,workRoyalty} from './crafts.js';
+import {checkText} from './wording.js';
+import {escapeHTML as esc} from './map.js';
+import {setAuditionActive} from './soundtrack.js';
 const $=id=>document.getElementById(id);
 let audio=null,stopTimer=0;
 export function stopMusic(){clearTimeout(stopTimer);if(audio){const old=audio;audio=null;old.close().catch(()=>{});setAuditionActive(false);}}

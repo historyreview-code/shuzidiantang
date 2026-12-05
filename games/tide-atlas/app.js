@@ -1,10 +1,10 @@
-import {visibleChart,chartName,terrainNames,DAILY_INK,BEACON_GOAL} from './charts.mjs';
-import {checkText,charCount} from './wording.mjs';
-import {setupCrew} from './crew.mjs';
-import {openStudio,openGallery,stopMusic} from './studio.mjs';
-import {openBuild,openProperty,openMarket,openRanking,professions} from './harbor.mjs';
-import {blueprints,rewards} from './crafts.mjs';
-import {renderMap,landscape,point,escapeHTML as esc} from './map.mjs';
+import {visibleChart,chartName,terrainNames,DAILY_INK,BEACON_GOAL} from './charts.js';
+import {checkText,charCount} from './wording.js';
+import {setupCrew} from './crew.js';
+import {openStudio,openGallery,stopMusic} from './studio.js';
+import {openBuild,openProperty,openMarket,openRanking,professions} from './harbor.js';
+import {blueprints,rewards} from './crafts.js';
+import {renderMap,landscape,point,escapeHTML as esc} from './map.js';
 
 const $ = s=>document.getElementById(s);
 const numberLabel=n=>n?'#'+String(n).padStart(5,'0'):'';
@@ -71,7 +71,7 @@ const crewChanged=setupCrew({
   go:id=>{if(!tileTitle(id))return;modal.close();focusTile(id);$('map-stage').scrollIntoView({block:'center'});}
 });
 $('map-stage').addEventListener('flat-map',()=>{world3d=null;$('reset-view').hidden=true;mapZoom=false;$('zoom').textContent='放大海图';});
-import('./world3d.mjs').then(({createWorld})=>{
+import('./world3d.js').then(({createWorld})=>{
   try{
     world3d=createWorld($('map-stage'),id=>focusTile(id));
     $('map-stage').querySelector('.map-pin').hidden=false;$('reset-view').hidden=false;
