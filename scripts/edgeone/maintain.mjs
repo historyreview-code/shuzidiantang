@@ -75,7 +75,9 @@ if (mode === 'prune') {
   const successes = rows
     .filter((d) => d.Status === 'Success' && !d.UsedInProd)
     .sort((a, b) => String(b.CreatedOn).localeCompare(String(a.CreatedOn)));
-  const keepSuccess = successes.slice(0, 2);
+  // 只保留正在生效的生产部署（新构建失败时线上不受影响），
+  // 其余历史成功部署也删掉——每个都占一份完整构建产物，480 MB 级别。
+  const keepSuccess = successes.slice(0, Number(process.env.KEEP_EXTRA || 1));
   const keep = new Set([...keepLive, ...keepSuccess].map((d) => d.DeploymentId));
 
   const targets = rows.filter((d) => {
@@ -84,7 +86,7 @@ if (mode === 'prune') {
     return true;
   });
 
-  console.log(`共 ${rows.length} 个部署，保留 ${keep.size} 个，准备删除 ${targets.length} 个`);
+  console.log(`共 ${rows.length} 个部署，保留 ${keep.size} 个（含线上生效版本），准备删除 ${targets.length} 个`);
   let removed = 0;
   for (const d of targets) {
     try {
