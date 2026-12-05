@@ -36,7 +36,7 @@ jobs:
           MAKERS_API_TOKEN: ${{ secrets.EDGEONE_PAGES_API_TOKEN }}
           GUANDAN_MINIMAX_API_KEY: ${{ secrets.GUANDAN_MINIMAX_API_KEY }}
         run: |
-          npm install --no-save --package-lock=false @edgeone/makers-sdk
+          npm install --ignore-scripts --no-save --package-lock=false @edgeone/makers-sdk@0.4.0
           node scripts/guandan/configure-runtime.mjs
       - name: 清理过期掼蛋缓存
         if: github.event_name == 'schedule'
