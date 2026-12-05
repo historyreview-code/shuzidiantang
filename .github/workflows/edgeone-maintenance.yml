@@ -8,8 +8,12 @@ on:
       mode:
         description: 'inspect 查看 / prune 清理历史部署 / deploy 触发生产部署'
         type: choice
-        options: [inspect, prune, deploy]
+        options: [inspect, prune, deploy, log]
         default: inspect
+      deployment_id:
+        description: 'mode=log 时填部署 ID'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -42,4 +46,4 @@ jobs:
           fi
           export GITHUB_SHA=$(git rev-parse HEAD)
           export GITHUB_REF_NAME=main
-          node scripts/edgeone/maintain.mjs "${{ inputs.mode }}"
+          node scripts/edgeone/maintain.mjs "${{ inputs.mode }}" "${{ inputs.deployment_id }}"
