@@ -203,6 +203,12 @@ textarea.area{width:100%;min-height:180px;background:#0a1120;border:1px solid va
   header .hspace{display:none}
   header .hbtn{padding:6px 10px;font-size:11px}
 }
+  /* ===== 公开版脱敏：持仓/挂单/复盘/管理 及一切金额区块不渲染 ===== */
+  body.pub [data-priv],
+  body.pub .priv{display:none!important}
+  body.pub .pub-note{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--sub);
+    border:1px solid var(--line);border-radius:999px;padding:3px 9px;margin-left:10px}
+  body:not(.pub) .pub-note{display:none}
 </style>
 </head>
 <body>
@@ -212,7 +218,7 @@ textarea.area{width:100%;min-height:180px;background:#0a1120;border:1px solid va
   <header>
     <div class="logo">
       <div class="mark" aria-hidden="true"></div>
-      <div><b>周期组合 · 操盘驾驶舱</b><small>CYCLE OPS CONSOLE / 1000万</small></div>
+      <div><b>周期组合 · 操盘驾驶舱</b><small>CYCLE OPS CONSOLE · 公开版</small></div>
     </div>
     <div class="regime"><span class="dot"></span><span>择时状态&nbsp;<b id="regimeTxt">加载中…</b></span></div>
     <div class="hspace"></div>
@@ -242,19 +248,19 @@ textarea.area{width:100%;min-height:180px;background:#0a1120;border:1px solid va
       <div class="panel">
         <div class="tabs" role="tablist">
           <button class="tab on" data-tab="today" role="tab">今日</button>
-          <button class="tab" data-tab="pos" role="tab">持仓与盈亏</button>
-          <button class="tab" data-tab="orders" role="tab">挂单与触发</button>
+          <button class="tab" data-priv data-tab="pos" role="tab">持仓与盈亏</button>
+          <button class="tab" data-priv data-tab="orders" role="tab">挂单与触发</button>
           <button class="tab" data-tab="timing" role="tab">择时仪表盘</button>
           <button class="tab" data-tab="todo" role="tab">周度清单</button>
-          <button class="tab" data-tab="logs" role="tab">复盘日志</button>
-          <button class="tab" data-tab="manage" role="tab">管理</button>
+          <button class="tab" data-priv data-tab="logs" role="tab">复盘日志</button>
+          <button class="tab" data-priv data-tab="manage" role="tab">管理</button>
         </div>
 
         <div class="tabpane on" id="pane-today">
           <div class="today-wrap">
             <div class="tstatus" id="tStatus"></div>
             <div class="tgrid">
-              <section class="tcard">
+              <section class="tcard" data-priv>
                 <h3><span class="led" style="background:var(--cyan);box-shadow:0 0 6px var(--cyan)"></span>今日操作指令</h3>
                 <div id="tCmds"></div>
               </section>
@@ -273,7 +279,7 @@ textarea.area{width:100%;min-height:180px;background:#0a1120;border:1px solid va
             </div>
             <div class="tactions">
               <button class="btn" id="btnReport2">生成周报</button>
-              <button class="btn ghost" id="btnGoOrders">全部挂单与触发</button>
+              <button class="btn ghost" id="btnGoOrders" data-priv>全部挂单与触发</button>
               <button class="btn ghost" id="btnGoTiming">择时仪表盘</button>
             </div>
           </div>
@@ -329,7 +335,7 @@ textarea.area{width:100%;min-height:180px;background:#0a1120;border:1px solid va
         <div class="ptitle"><span class="led"></span>纪律检查 · 实时</div>
         <div id="checkList"></div>
       </div>
-      <div class="panel" style="margin-top:14px">
+      <div class="panel" style="margin-top:14px" data-priv>
         <div class="ptitle"><span class="led"></span>操作指令 · 待执行</div>
         <div id="cmdList"></div>
       </div>

@@ -30,6 +30,9 @@ const $$ = s => Array.from(document.querySelectorAll(s));
 const fmt = (n,d=1) => n==null||isNaN(n)? '—' : Number(n).toFixed(d);
 const pct = (n,d=1) => n==null||isNaN(n)? '—' : (n*100).toFixed(d)+'%';
 const poolOf = code => DB.pool.find(p=>p.code===code);
+// 公开版脱敏开关：true 时隐藏持仓/挂单/复盘/管理，以及所有金额（总资产、市值、现金、挂单额度）。
+const PUBLIC_REDACTED = true;
+document.body.classList.toggle('pub', PUBLIC_REDACTED);
 const BUCKET_TAG = {'左侧-猪':'b-猪','左侧-光伏':'b-光伏','压舱石':'b-压','右侧-景气':'b-右','稳定复利':'b-稳','稳定复利-类债券':'b-类','观察仓':'b-观'};
 
 function totals(){
@@ -117,6 +120,15 @@ const LED_TIP = {c:'触发区/已命中',a:'接近触发(10%)',g:'持仓正常',
 
 /* ========== 渲染：总览 ========== */
 function renderOverview(){
+  if(PUBLIC_REDACTED){
+    const triggered = Object.keys(S.trigHit).length;
+    $('#overview').innerHTML = `
+      <div class="ovc"><small>触发命中</small><div class="v ${triggered>0?'warn':''}">${triggered}<small> 只</small></div>
+        <div class="d">按周度清单逐只核对</div></div>
+      <div class="ovc"><small>择时·权益上限</small><div class="v" id="ovEquityCap">—</div>
+        <div class="d" id="ovGate">—</div></div>`;
+    return;
+  }
   const t = totals();
   const pnl = t.mv - t.cost;
   const dd = navDD(t);
@@ -144,7 +156,7 @@ function renderPool(){
     const arr = groups[b]; if(!arr) continue;
     const t = totals();
     const bv = t.bk[b]||0;
-    html += `<div class="bkt"><span>${b}</span><span>${fmt(bv,0)}万 / 目标${DB.bucketTarget[b]}%</span></div>`;
+    html += `<div class="bkt"><span>${b}</span><span>${PUBLIC_REDACTED? `目标${DB.bucketTarget[b]}%` : `${fmt(bv,0)}万 / 目标${DB.bucketTarget[b]}%`}</span></div>`;
     for(const s of arr){
       n++;
       const l = ledOf(s);
@@ -331,9 +343,11 @@ function buildChecks(){
   /* 7 波动档位 */
   if(TIMING.volPct>=RULES.volWide) add('warn',`波动分位${TIMING.volPct}%≥${RULES.volWide}`,'新挂单档位间距拉宽至8%（防半山腰接货）');
   if(TIMING.volPct<=RULES.volNarrow) add('info',`波动分位${TIMING.volPct}%≤${RULES.volNarrow}`,'档位可收窄至3%');
-  return out;
+  // 公开版只保留市场侧纪律，凡涉及金额/仓位/回撤的检查项一律不展示
+  return PUBLIC_REDACTED ? out.filter(c=>!/万|现金|回撤|仓位|浮亏|桶/.test(c.title)) : out;
 }
 function buildCmds(){
+  if(PUBLIC_REDACTED) return [];   // 公开版不出具任何交易指令（含到价/额度/熔断）
   const t = totals(); const a = timingAnalysis(); const dd=navDD(t); const cmds=[];
   for(const s of DB.pool){
     const lot=S.lots[s.code]; const hasPos=lot&&lot.mv>0;
@@ -362,7 +376,7 @@ function renderChecks(){
   const cmds = buildCmds();
   $('#cmdList').innerHTML = cmds.map(c=>`<div class="cmd"><b>${c.b}</b><p>${c.p}</p></div>`).join('') || '<div class="cmd"><p>暂无待执行指令</p></div>';
   const focus = buildFocus();
-  $('#focusList').innerHTML = focus.slice(0,10).join('') + (focus.length>10?`<div class="cmd"><p>…等${focus.length}项，详见持仓表</p></div>`:'');
+  $('#focusList').innerHTML = focus.slice(0,10).join('') + (focus.length>10?`<div class="cmd"><p>…等${focus.length}项，详见股票池</p></div>`:'');
 }
 
 /* ---- 今日视图（移动首页）：状态 + 指令 + 触发榜 + 提醒 + 研究归档 ---- */
@@ -387,11 +401,18 @@ function buildTrigBoard(){
 }
 function renderToday(){
   const t=totals(); const a=timingAnalysis(); const dd=navDD(t);
+  if(PUBLIC_REDACTED){
+    $('#tStatus').innerHTML = `
+      <div class="ts-cell"><small>择时状态</small><b style="color:${a.gate?'var(--mint)':'var(--amber)'}">${a.regime}</b></div>
+      <div class="ts-cell"><small>权益上限</small><b>${a.capVal}</b></div>
+      <div class="ts-cell"><small>数据基准</small><b>${DB.asof}</b></div>`;
+  } else {
   $('#tStatus').innerHTML = `
     <div class="ts-cell"><small>择时状态</small><b style="color:${a.gate?'var(--mint)':'var(--amber)'}">${a.regime}</b></div>
     <div class="ts-cell"><small>权益仓位</small><b>${pct(t.mv/t.total,0)}</b></div>
     <div class="ts-cell"><small>现金</small><b>${pct(t.cashPct,0)}</b></div>
     <div class="ts-cell"><small>组合回撤</small><b style="color:${dd<=-RULES.ddFreeze/100?'var(--red)':'inherit'}">${pct(dd,1)}</b></div>`;
+  }
   const cmds=buildCmds();
   $('#tCmds').innerHTML = cmds.length? cmds.slice(0,6).map(c=>`<div class="cmd"><b>${c.b}</b><p>${c.p}</p></div>`).join('')
     : '<div class="cmd"><p>今日无待执行指令——持有等待</p></div>';
@@ -415,7 +436,9 @@ function renderToday(){
     <pre>${(r.full||'').replace(/</g,'&lt;')}</pre></details>`).join('')
     : '<div class="empty">尚无研究归档 — 每周五「生成周报」后点「存入档案」，即形成判断历史</div>';
 }
+const PRIVATE_TABS = ['pos','orders','logs','manage'];
 function switchTab(name){
+  if(PUBLIC_REDACTED && PRIVATE_TABS.includes(name)) name='today';
   $$('.tab').forEach(x=>x.classList.toggle('on', x.dataset.tab===name));
   $$('.tabpane').forEach(p=>p.classList.toggle('on', p.id==='pane-'+name));
   window.scrollTo({top:0});
@@ -466,9 +489,9 @@ function buildReport(){
   return `【复盘周报】${wk}（数据基准 ${DB.asof}）
 
 一、本周总结
-· 总资产 ${fmt(t.total,0)}万 = 持仓 ${fmt(t.mv,0)}万(${pct(t.equityPct,0)}) + 现金 ${fmt(S.cash,0)}万(${pct(t.cashPct,0)})
-· 持仓浮动 ${pnl>=0?'+':''}${fmt(pnl,0)}万；组合距高点 ${pct(dd,1)}（熔断线 -${RULES.ddFreeze}%/-${RULES.ddCut}%）
-· 桶配置：${Object.keys(DB.bucketTarget).map(b=>`${b}${fmt((t.bk[b]||0)/t.total*100,0)}%/${DB.bucketTarget[b]}%`).join('，')}
+${PUBLIC_REDACTED?'· （公开版不含资产与持仓金额）':'· 总资产 '+fmt(t.total,0)+'万 = 持仓 '+fmt(t.mv,0)+'万('+pct(t.equityPct,0)+') + 现金 '+fmt(S.cash,0)+'万('+pct(t.cashPct,0)+')'}
+${PUBLIC_REDACTED?'':'· 持仓浮动 '+(pnl>=0?'+':'')+fmt(pnl,0)+'万；组合距高点 '+pct(dd,1)+'（熔断线 -'+RULES.ddFreeze+'%/-'+RULES.ddCut+'%）'}
+${PUBLIC_REDACTED?'':'· 桶配置：'+Object.keys(DB.bucketTarget).map(b=>b+fmt((t.bk[b]||0)/t.total*100,0)+'%/'+DB.bucketTarget[b]+'%').join('，')}
 · 触发命中：${hits.length? hits.join('、') : '无'}；到价挂单：${trigOrders.length? trigOrders.join('；') : '无'}
 
 二、纪律对照
@@ -626,7 +649,7 @@ function renderTicker(){
   const t=totals(); const a=timingAnalysis();
   const seg=[];
   seg.push(`<b>择时【${a.regime}】</b> ERP ${fmt(a.erp,2)}% · 指数/200日线 ${fmt(a.trendDev,1)}% · 波动分位${TIMING.volPct}%`);
-  seg.push(`总资产 ${fmt(t.total,0)}万 · 权益${pct(t.equityPct,0)} · 现金${pct(t.cashPct,0)} · 回撤${pct(navDD(t),1)}`);
+  if(!PUBLIC_REDACTED) seg.push(`总资产 ${fmt(t.total,0)}万 · 权益${pct(t.equityPct,0)} · 现金${pct(t.cashPct,0)} · 回撤${pct(navDD(t),1)}`);
   DB.pool.forEach(s=>{
     if(s.ref==null) return;
     const l=ledOf(s);
@@ -644,8 +667,12 @@ function renderRegime(){
 }
 let QUOTE_DATE='';
 function renderBanner(){
-  $('#asofTag').innerHTML='数据基准 '+DB.asof+' · 行情/持仓每周五更新'
-    + (QUOTE_DATE? ' · <span style="color:var(--mint)">行情'+QUOTE_DATE+'</span>':'');
+  $('#asofTag').innerHTML = PUBLIC_REDACTED
+    ? '数据基准 '+DB.asof+' · 行情每交易日 16:30 自动更新'
+      + (QUOTE_DATE? ' · <span style="color:var(--mint)">行情'+QUOTE_DATE+'</span>':'')
+      + '<span class="pub-note">公开版 · 不含持仓与资金数据</span>'
+    : '数据基准 '+DB.asof+' · 行情/持仓每周五更新'
+      + (QUOTE_DATE? ' · <span style="color:var(--mint)">行情'+QUOTE_DATE+'</span>':'');
   $('#planBanner').style.display = S.planMode? 'block':'none';
   if(S.planBanner) return;
   $('#planBanner').innerHTML='当前为<b>周一计划状态</b>（首批218万+挂单482万方案）。实际成交后请在"持仓与盈亏"页更新市值与成本，并写入复盘日志。';
