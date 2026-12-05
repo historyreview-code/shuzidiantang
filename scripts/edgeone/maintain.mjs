@@ -99,6 +99,16 @@ if (mode === 'prune') {
   process.exit(0);
 }
 
+if (mode === 'log') {
+  const id = (process.argv[3] || '').trim();
+  if (!id) throw new Error('用法：maintain.mjs log <DeploymentId>');
+  const info = await call('DescribePagesDeploymentLog', { ProjectId: projectId, DeploymentId: id });
+  if (!info.LogUrl) throw new Error('该部署没有可用日志');
+  const text = await (await fetch(info.LogUrl)).text();
+  console.log(text.slice(-20000).split(token).join('[redacted]'));
+  process.exit(0);
+}
+
 if (mode === 'deploy') {
   const project = await describe();
   if (project.Name !== 'shuzidiantang' || project.Provider !== 'Github') {
@@ -129,6 +139,15 @@ if (mode === 'deploy') {
       process.exit(0);
     }
     if (['Failed', 'Invalid', 'Timeout', 'Cancelled'].includes(d?.Status)) {
+      try {
+        const info = await call('DescribePagesDeploymentLog', { ProjectId: projectId, DeploymentId: created.DeploymentId });
+        if (info.LogUrl) {
+          const text = await (await fetch(info.LogUrl)).text();
+          console.log(text.slice(-8000).split(token).join('[redacted]'));
+        }
+      } catch (err) {
+        console.log('日志读取失败：', err.message);
+      }
       throw new Error(`Deployment ${d.Status}`);
     }
     await delay(10000);
