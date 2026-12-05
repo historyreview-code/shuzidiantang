@@ -10,6 +10,16 @@
   },
   "redirects": [
     {
+      "source": "/books/war-and-return/war-and-return-v1.0.epub",
+      "destination": "https://raw.githubusercontent.com/historyreview-code/shuzidiantang/main/release-assets/books/war-and-return/war-and-return-v1.0.epub",
+      "statusCode": 302
+    },
+    {
+      "source": "/books/war-and-return/war-and-return-v1.0.pdf",
+      "destination": "https://raw.githubusercontent.com/historyreview-code/shuzidiantang/main/release-assets/books/war-and-return/war-and-return-v1.0.pdf",
+      "statusCode": 302
+    },
+    {
       "source": "/research/compute-finance/report.pdf",
       "destination": "https://raw.githubusercontent.com/historyreview-code/shuzidiantang/main/release-assets/research/compute-finance/report.pdf",
       "statusCode": 302
