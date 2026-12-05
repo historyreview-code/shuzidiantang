@@ -19,12 +19,47 @@ import json, os, re, sys, csv
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 def load_pool_codes():
+    """从 src/data.js 取股票池代码。
+
+    data.js 是手写的，`pool: [` 前后空格、以及 pool 之后紧跟哪个键都可能变，
+    所以不再依赖 'pool:[' / '],checklist' 这种硬编码切片：能定位到 pool 块就在块内取，
+    定位不到就退化为全文取 code:'...'（checklist/todo 里没有 code 字段，不会误伤）。
+    """
     with open(os.path.join(HERE, 'src', 'data.js'), encoding='utf-8') as f:
         js = f.read()
-    # 提取 pool 数组里所有 code 字段
-    block = js[js.index('pool:['):]
-    block = block[:block.index('],checklist') + 1] if '],checklist' in block else block
-    return re.findall(r"code:'([^']+)'", block)
+
+    codes = []
+    m = re.search(r"pool\s*:\s*\[", js)
+    if m:
+        depth, i, in_str, quote, esc = 0, m.end() - 1, False, '', False
+        while i < len(js):
+            ch = js[i]
+            if in_str:
+                if esc:
+                    esc = False
+                elif ch == '\\':
+                    esc = True
+                elif ch == quote:
+                    in_str = False
+            elif ch in ('"', "'"):
+                in_str, quote = True, ch
+            elif ch == '[':
+                depth += 1
+            elif ch == ']':
+                depth -= 1
+                if depth == 0:
+                    break
+            i += 1
+        codes = re.findall(r"code\s*:\s*'([^']+)'", js[m.end():i])
+    if not codes:
+        codes = re.findall(r"code\s*:\s*'([^']+)'", js)
+
+    seen, out = set(), []
+    for c in codes:
+        if c not in seen:
+            seen.add(c)
+            out.append(c)
+    return out
 
 def to_bs(code):
     c = code.upper()
@@ -59,6 +94,26 @@ def main():
         quotes.append({'code': code, 'price': close, 'date': d})
         print(f'  {code}  {close:.2f}  ({d})')
     bs.logout()
+
+    # 港股/无数据的标的没有自动源：沿用上一版 quotes.json 里的价格（保留原日期），
+    # 页面上就是「停留在旧值」，而不是价格直接消失。要更新请在驾驶舱里手工改价。
+    prev = {}
+    try:
+        with open(os.path.join(HERE, 'quotes.json'), encoding='utf-8') as f:
+            for row in json.load(f):
+                if isinstance(row, dict) and row.get('code'):
+                    prev[row['code']] = row
+    except (OSError, ValueError):
+        prev = {}
+    carried = []
+    for code in skipped:
+        if code in prev:
+            quotes.append(prev[code])
+            carried.append(code)
+    # 按股票池顺序输出，便于 diff 和人工核对
+    order = {c: i for i, c in enumerate(codes)}
+    quotes.sort(key=lambda r: order.get(r['code'], 9999))
+
     with open(os.path.join(HERE, 'quotes.json'), 'w', encoding='utf-8') as f:
         json.dump(quotes, f, ensure_ascii=False, indent=1)
     with open(os.path.join(HERE, 'quotes.csv'), 'w', newline='', encoding='utf-8-sig') as f:
@@ -66,7 +121,8 @@ def main():
         for r in quotes: w.writerow([r['code'], r['price'], r['date']])
     print(f'\n完成：{len(quotes)} 只写入 quotes.json / quotes.csv（{quotes[0]["date"] if quotes else "-"}）')
     if skipped:
-        print(f'跳过 {len(skipped)} 只（港股/无数据，请手工改价）：{"、".join(skipped)}')
+        note = f'（其中 {len(carried)} 只沿用上一版价格：{"、".join(carried)}）' if carried else ''
+        print(f'跳过 {len(skipped)} 只（港股/无数据，请手工改价）{note}：{"、".join(skipped)}')
 
 if __name__ == '__main__':
     main()
