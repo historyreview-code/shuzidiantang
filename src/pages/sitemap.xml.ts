@@ -32,7 +32,6 @@ const urls = [
   ['/mindverse/', 'monthly', '0.7'],
   ['/novels/', 'monthly', '0.6'],
   ['/clay/', 'monthly', '0.7'],
-  ['/cad/', 'monthly', '0.7'],
   ['/dataism/', 'monthly', '0.7'],
   ['/autumn-train/', 'monthly', '0.8'],
   ['/travel/', 'monthly', '0.7'],

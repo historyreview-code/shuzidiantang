@@ -242,16 +242,6 @@ export const works = [
     status: '18 秒循环',
   },
   {
-    id: 'cad',
-    title: 'CAD→效果图流水线',
-    eyebrow: '流程可视化',
-    href: '/cad/',
-    image: '/assets/img/cad/01-render.webp',
-    summary: '从 CAD 白模到材质再到成片：一条可以拖动的效果图流水线。',
-    tags: ['CAD', '渲染', '流程'],
-    status: '4 阶段滑杆',
-  },
-  {
     id: 'mindverse',
     title: 'mindverse · 我的精神世界',
     eyebrow: '3D 漫游 · 阅读画像',

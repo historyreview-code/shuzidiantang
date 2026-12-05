@@ -10,6 +10,16 @@
   },
   "redirects": [
     {
+      "source": "/cad/*",
+      "destination": "/works/",
+      "statusCode": 302
+    },
+    {
+      "source": "/cad/",
+      "destination": "/works/",
+      "statusCode": 302
+    },
+    {
       "source": "/seaside-delivery/*",
       "destination": "/works/",
       "statusCode": 302
