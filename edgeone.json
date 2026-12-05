@@ -10,6 +10,11 @@
   },
   "redirects": [
     {
+      "source": "/books/shanghai-municipal-council/files/final.zip",
+      "destination": "https://raw.githubusercontent.com/historyreview-code/shuzidiantang/ddba1e330983cf5066bb4d01280b0e0ac28aff3c/public/books/shanghai-municipal-council/files/final.zip",
+      "statusCode": 302
+    },
+    {
       "source": "/podcasts/2026-10-19-news/morning-brief.wav",
       "destination": "/podcasts/2026-10-19-news/morning-brief.mp3",
       "statusCode": 301
