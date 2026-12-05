@@ -58,17 +58,6 @@ export const works = [
     tags: ['单机/联机', '复盘重打', '语音播报'], status: '在线体验',
   },
   {
-    id: 'earth',
-    title: '数字地球',
-    eyebrow: '3D 数据可视化',
-    href: '/earth/',
-    image: '/assets/img/earth.webp',
-    summary: '常青藤大学在哪些城市？濒危世界遗产在哪里？全球 500 强总部最多的城市——旋转这颗地球，答案尽在掌握。',
-    tags: ['Three.js', 'globe.gl', '数据叙事'],
-    status: '旗舰作品',
-    github: 'https://github.com/historyreview-code/digital-earth-series',
-  },
-  {
     id: 'don-quixote-podcast',
     title: '《堂吉诃德》：从塞万提斯小说到莫大芭蕾',
     eyebrow: '对话播客 · 文学与舞台',

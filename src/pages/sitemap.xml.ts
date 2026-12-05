@@ -24,7 +24,6 @@ const urls = [
   ...research.map(report => [report.href, 'monthly', '0.8']),
   ['/notes/', 'weekly', '0.8'],
   ['/about/', 'yearly', '0.5'],
-  ['/earth/', 'weekly', '0.9'],
   ['/games/', 'monthly', '0.8'],
   ['/cosmos/', 'monthly', '0.7'],
   ['/maps/', 'monthly', '0.6'],

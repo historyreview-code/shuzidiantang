@@ -246,28 +246,35 @@ for (const c of COSMIC_SOURCES) {
   }
 }
 
-// 2. 地球厅：本地源码优先；没有本地源码时使用缓存/远程 clone，然后构建门户。
-const earthSource = resolveEarthSource();
-const portalApp = path.join(earthSource, 'apps', 'portal');
-const pnpm = process.env.PNPM_CMD || 'npx --yes pnpm@9';
-run(`${pnpm} install --frozen-lockfile=false --store-dir ${path.join(ROOT, '.cache', 'pnpm-store')}`, earthSource);
-const portalBuildConfig = writePortalBuildConfig(portalApp);
-console.log(`  地球厅 Vite 拆包配置已生成: ${path.relative(ROOT, portalBuildConfig)}`);
-run(`${pnpm} exec tsc`, portalApp);
-run(`${pnpm} exec vite build --config ${portalBuildConfig}`, portalApp);
+// 2. 地球厅：2026-12 起撤下（存量页面 /earth/ 已下线，节省每次构建的 pnpm 安装与 7 MB 产物）。
+//    需要恢复时设 BUILD_EARTH=1 即可，代码原样保留。
+const BUILD_EARTH = process.env.BUILD_EARTH === '1';
+if (BUILD_EARTH) {
+  // 2. 地球厅：本地源码优先；没有本地源码时使用缓存/远程 clone，然后构建门户。
+  const earthSource = resolveEarthSource();
+  const portalApp = path.join(earthSource, 'apps', 'portal');
+  const pnpm = process.env.PNPM_CMD || 'npx --yes pnpm@9';
+  run(`${pnpm} install --frozen-lockfile=false --store-dir ${path.join(ROOT, '.cache', 'pnpm-store')}`, earthSource);
+  const portalBuildConfig = writePortalBuildConfig(portalApp);
+  console.log(`  地球厅 Vite 拆包配置已生成: ${path.relative(ROOT, portalBuildConfig)}`);
+  run(`${pnpm} exec tsc`, portalApp);
+  run(`${pnpm} exec vite build --config ${portalBuildConfig}`, portalApp);
 
-const portalDist = path.join(portalApp, 'dist');
-if (!existsSync(portalDist)) {
-  console.error('✗ 门户构建产物不存在：' + portalDist);
-  process.exit(1);
-}
-cpSync(portalDist, path.join(DIST, 'earth'), { recursive: true });
+  const portalDist = path.join(portalApp, 'dist');
+  if (!existsSync(portalDist)) {
+    console.error('✗ 门户构建产物不存在：' + portalDist);
+    process.exit(1);
+  }
+  cpSync(portalDist, path.join(DIST, 'earth'), { recursive: true });
 
-// 2.5 主题 SEO 静态落地页 → /earth/themes/<id>/ (叠加在门户之上, 供搜索引擎收录)
-const themesSrc = path.join(ROOT, 'earth', 'themes');
-if (existsSync(themesSrc)) {
-  cpSync(themesSrc, path.join(DIST, 'earth', 'themes'), { recursive: true });
-  console.log('  主题 SEO 落地页已叠加 → dist/earth/themes/');
+  // 2.5 主题 SEO 静态落地页 → /earth/themes/<id>/ (叠加在门户之上, 供搜索引擎收录)
+  const themesSrc = path.join(ROOT, 'earth', 'themes');
+  if (existsSync(themesSrc)) {
+    cpSync(themesSrc, path.join(DIST, 'earth', 'themes'), { recursive: true });
+    console.log('  主题 SEO 落地页已叠加 → dist/earth/themes/');
+  }
+} else {
+  console.log('  地球厅已撤下（BUILD_EARTH!=1），跳过 /earth/');
 }
 
 // 3. 笔记流（博客式自动列表 + RSS + sitemap）
