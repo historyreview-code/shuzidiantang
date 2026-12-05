@@ -11,6 +11,8 @@
  *   node scripts/edgeone/maintain.mjs deploy       为 HEAD commit 创建生产部署并等到结束
  */
 
+import { summarizeBuildLog } from './log-summary.mjs';
+
 const token = process.env.MAKERS_API_TOKEN?.trim();
 const projectId = process.env.EDGEONE_PROJECT_ID?.trim() || 'makers-czlk3nk8h40q';
 const mode = (process.argv[2] || 'inspect').trim();
@@ -25,7 +27,7 @@ async function call(Action, fields = {}) {
   const raw = await response.json();
   const data = raw.Data?.Response || raw.Response || raw.Data || raw;
   if (!response.ok || data.Error) {
-    throw new Error(`EdgeOne ${Action} failed: ${data.Error?.Code || response.status} ${data.Error?.Message || ''}`);
+    throw new Error(`EdgeOne ${Action} failed: HTTP ${response.status}`);
   }
   return data;
 }
@@ -64,7 +66,7 @@ function summarize(rows) {
 if (mode === 'inspect') {
   const project = await describe();
   const rows = await listDeployments();
-  console.log(JSON.stringify({ project }, null, 2).slice(0, 4000));
+  console.log(JSON.stringify({ project: { id: project.ProjectId, name: project.Name, status: project.Status, provider: project.Provider } }, null, 2));
   console.log(JSON.stringify({ total: rows.length, deployments: summarize(rows) }, null, 2));
   process.exit(0);
 }
@@ -107,7 +109,7 @@ if (mode === 'log') {
   const info = await call('DescribePagesDeploymentLog', { ProjectId: projectId, DeploymentId: id });
   if (!info.LogUrl) throw new Error('该部署没有可用日志');
   const text = await (await fetch(info.LogUrl)).text();
-  console.log(text.slice(-20000).split(token).join('[redacted]'));
+  console.log(summarizeBuildLog(text));
   process.exit(0);
 }
 
@@ -145,10 +147,10 @@ if (mode === 'deploy') {
         const info = await call('DescribePagesDeploymentLog', { ProjectId: projectId, DeploymentId: created.DeploymentId });
         if (info.LogUrl) {
           const text = await (await fetch(info.LogUrl)).text();
-          console.log(text.slice(-8000).split(token).join('[redacted]'));
+          console.log(summarizeBuildLog(text));
         }
       } catch (err) {
-        console.log('日志读取失败：', err.message);
+        console.log('未能读取部署日志');
       }
       throw new Error(`Deployment ${d.Status}`);
     }
@@ -157,4 +159,4 @@ if (mode === 'deploy') {
   throw new Error('Deployment verification timed out');
 }
 
-throw new Error(`Unknown mode: ${mode}`);
+throw new Error('Unknown maintenance mode');

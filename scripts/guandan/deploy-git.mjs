@@ -1,3 +1,4 @@
+import {summarizeBuildLog} from '../edgeone/log-summary.mjs';
 import {setTimeout as delay} from 'node:timers/promises';
 const token=process.env.MAKERS_API_TOKEN?.trim(),projectId='makers-czlk3nk8h40q';
 if(!token)throw Error('Missing EdgeOne API token');
@@ -26,7 +27,7 @@ for(let i=0;i<120;i++){
  if(d?.Status==='Success'){console.log(JSON.stringify({deployment:d.DeploymentId,status:d.Status,url:d.PreviewUrl,commit:d.RepoCommitHash}));process.exit(0);}
  if(['Failed','Invalid','Timeout','Cancelled'].includes(d?.Status)){
   const info=await call('DescribePagesDeploymentLog',{ProjectId:projectId,DeploymentId:created.DeploymentId});
-  const url=info.LogUrl;if(url){const log=await (await fetch(url)).text();console.log(log.slice(-16000).split(token).join('[redacted]'));}
+  const url=info.LogUrl;if(url){const log=await (await fetch(url)).text();console.log(summarizeBuildLog(log));}
   throw Error(`Deployment ${d.Status}`);
  }
  await delay(10000);
