@@ -15,6 +15,31 @@
       "statusCode": 302
     },
     {
+      "source": "/books/shanghai-municipal-council/files/book.pdf",
+      "destination": "https://cdn.jsdelivr.net/gh/historyreview-code/shuzidiantang@ddba1e330983cf5066bb4d01280b0e0ac28aff3c/public/books/shanghai-municipal-council/files/%E4%B8%8A%E6%B5%B7%E5%B7%A5%E9%83%A8%E5%B1%80%E5%8F%B2_%E5%AE%A1%E8%AE%A2%E6%9C%AC.pdf",
+      "statusCode": 302
+    },
+    {
+      "source": "/books/shanghai-municipal-council/files/上海工部局史_审订本.pdf",
+      "destination": "https://cdn.jsdelivr.net/gh/historyreview-code/shuzidiantang@ddba1e330983cf5066bb4d01280b0e0ac28aff3c/public/books/shanghai-municipal-council/files/%E4%B8%8A%E6%B5%B7%E5%B7%A5%E9%83%A8%E5%B1%80%E5%8F%B2_%E5%AE%A1%E8%AE%A2%E6%9C%AC.pdf",
+      "statusCode": 302
+    },
+    {
+      "source": "/books/shanghai-municipal-council/files/atlas-svg.zip",
+      "destination": "https://cdn.jsdelivr.net/gh/historyreview-code/shuzidiantang@ddba1e330983cf5066bb4d01280b0e0ac28aff3c/public/books/shanghai-municipal-council/files/atlas-svg.zip",
+      "statusCode": 302
+    },
+    {
+      "source": "/books/shanghai-municipal-council/files/reading.pdf",
+      "destination": "https://cdn.jsdelivr.net/gh/historyreview-code/shuzidiantang@ddba1e330983cf5066bb4d01280b0e0ac28aff3c/public/books/shanghai-municipal-council/files/reading.pdf",
+      "statusCode": 302
+    },
+    {
+      "source": "/books/shanghai-municipal-council/files/atlas.pdf",
+      "destination": "https://cdn.jsdelivr.net/gh/historyreview-code/shuzidiantang@ddba1e330983cf5066bb4d01280b0e0ac28aff3c/public/books/shanghai-municipal-council/files/atlas.pdf",
+      "statusCode": 302
+    },
+    {
       "source": "/podcasts/2026-10-19-news/morning-brief.wav",
       "destination": "/podcasts/2026-10-19-news/morning-brief.mp3",
       "statusCode": 301

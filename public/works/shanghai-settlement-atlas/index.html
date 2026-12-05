@@ -76,7 +76,7 @@ for(let type of ['pointerup','pointercancel','pointerleave'])$('frame').addEvent
 $('frame').addEventListener('click',e=>{if(skipClick){skipClick=false;return}let t=e.target.closest('[data-rule]');if(t){period=Number(t.dataset.rule)+6;select('passage');goEvidence();return}let k=e.target.closest('[data-key]');if(k){if(dual){if(!$('a37').checked&&!$('a41').checked)return;period=k.dataset.period!==undefined?+k.dataset.period:((period===6?$('a37'):$('a41')).checked?period:activePeriod())}select(k.dataset.key);goEvidence()}});
 function readChapter(m){let c=book[m.fig];let modal=$('reader');$('readerTitle').textContent=m.chapter;let b=clear($('readerBody'));
  b.append(el('div',m.fig+'　·　图版所在页 '+c.page,'meta'),el('h3',c.heading));for(let p of c.paras)b.append(el('p',p));
- pdfURL='/books/shanghai-municipal-council/files/上海工部局史_审订本.pdf';
+ pdfURL='/books/shanghai-municipal-council/files/book.pdf';
  let a=link('打开审订本全文 · 第 '+c.page+' 页 ↗',pdfURL+'#page='+c.page);a.className='pdf';b.append(a,el('p'));b.append(link('从本章首页读起 · 第 '+c.chapterPage+' 页 ↗',pdfURL+'#page='+c.chapterPage));modal.showModal()}
 $('closeReader').onclick=()=>$('reader').close();$('reader').onclick=e=>{if(e.target===$('reader'))$('reader').close()};
 $('pick').onchange=()=>{let k=$('pick').value;if(dual&&k){let p=k.split('|');period=+p[0];k=p[1]}select(k)};
