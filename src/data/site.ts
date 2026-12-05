@@ -310,7 +310,7 @@ export const works = [
     eyebrow: '网页游戏 · 精选',
     href: '/games/',
     image: '/assets/img/games/games-hall.webp',
-    summary: '两支万花筒、数字扫雷与像素打砖块：把小规则做成可玩的网页作品。',
+    summary: '数字扫雷、像素打砖块与潮汐图志：把小规则做成可玩的网页作品。',
     tags: ['Canvas', 'Game Design', 'AI 协作'],
     status: '4 款可玩',
     github: 'https://github.com/historyreview-code/Numsweeper',
