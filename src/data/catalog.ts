@@ -37,7 +37,7 @@ const byId = new Map(works.map((work) => [work.id, work] as const));
 const icons: Record<string, string> = {
   'shanghai-settlement-atlas': 'map',
   'don-quixote-podcast': 'headphones', 'math-beauty-astra': 'spark', electricity: 'bolt', 'autumn-train': 'route',
-  guandan: 'game', naoliceshi: 'grid', 'mini-games': 'game',
+  'tide-atlas': 'game', guandan: 'game', naoliceshi: 'grid', 'mini-games': 'game',
   'japan-sea-war': 'map', 'babylon-tower': 'play', 'single-bit-error': 'play', droplet: 'play',
   'jilin-shipyards': 'map', huanghe: 'map', 'shanghai-time-map': 'map', shamanism: 'book',
 };
@@ -55,13 +55,11 @@ const workItem = (id: string): CatalogItem => {
 // 每个栏目显式列出条目，保证首页顺序与主编排一致。
 const groups: Record<string, string[]> = {
   screen: ['sisyphus-two-versions', 'japan-sea-war', 'don-quixote-podcast', 'babylon-tower', 'single-bit-error', 'droplet', 'math-beauty-astra', 'electricity', 'autumn-train'],
-  // 掼蛋排第一；黄河·改道两千年移到专题研究组。
-  code: ['guandan', 'shanghai-settlement-atlas', 'pelican-in-motion', 'naoliceshi', 'mini-games', 'shanghai-time-map'],
+  code: ['tide-atlas', 'guandan', 'shanghai-settlement-atlas', 'pelican-in-motion', 'naoliceshi', 'mini-games', 'shanghai-time-map'],
 };
 
 
 
-// 技术编程组：掼蛋置顶。
 const codeItems: CatalogItem[] = groups.code.map(workItem);
 
 const reportItems: CatalogItem[] = research.map((report) => ({
@@ -161,10 +159,10 @@ export const catalog: CatalogGroup[] = [
 ];
 export const catalogCount = catalog.reduce((sum, group) => sum + group.items.length + (group.related?.length || 0), 0);
 
-// 首屏滚动推送：掼蛋游戏、堂吉诃德播客、水滴，以及三部电子书。
 // 轮播顺序即数组顺序；note 显示在标题下方。
 const pushNote = (item: CatalogItem, note: string): CatalogItem => ({ ...item, note });
 export const featuredItems: CatalogItem[] = [
+  pushNote(workItem('tide-atlas'), '手机与电脑同游 · 点地图上的岛友打招呼'),
   pushNote(workItem('guandan'), '单机/联机 · 复盘重打 · 语音播报'),
   pushNote(workItem('don-quixote-podcast'), '10 分钟双人对谈 · 文稿与章节'),
   pushNote(workItem('droplet'), '92 秒程序化三维短片'),

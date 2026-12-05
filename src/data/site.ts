@@ -40,6 +40,12 @@ export const site = {
 // 作品内容源；分类与图标由 catalog.ts 统一组织。
 export const works = [
   {
+    id: 'tide-atlas', title: '海龟群岛', eyebrow: '多人在线 · 海岛游戏',
+    href: '/games/tide-atlas/', image: '/games/tide-atlas/cover.webp',
+    summary: '和岛友共绘海图，给无名小岛起名，在集市交换作品，也给下次登岛的朋友留封信。',
+    tags: ['共绘海图', '岛上市集', '航海信箱'], status: '在线游玩',
+  },
+  {
     id: 'shanghai-settlement-atlas', title: '上海租界历史图册', eyebrow: '历史地图 · 交互图册',
     href: '/works/shanghai-settlement-atlas/', image: '/works/shanghai-settlement-atlas/cover.webp',
     summary: '点读十一幅地图，沿沪西界外道路查原图，从四行仓库看苏州河两岸，并叠看1937—1938年与1941年的管制和通行。',
