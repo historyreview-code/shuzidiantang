@@ -1,0 +1,67 @@
+name: cockpit-quotes
+
+# 每个交易日 16:30（北京时间，= 08:30 UTC）拉 A 股 + 港股收盘价，
+# 写进 public/cockpit/quotes.json，提交后由 EdgeOne Pages 重建 /cockpit/。
+on:
+  schedule:
+    - cron: '30 8 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cockpit-quotes
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    name: 刷新行情快照
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: 抓取收盘价
+        run: python3 scripts/cockpit/fetch-quotes.py
+
+      - name: 判断是否有变化
+        id: diff
+        run: |
+          if git diff --quiet -- public/cockpit/quotes.json; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "行情无变化（大概率是节假日或重复运行），不提交。"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            git --no-pager diff --stat -- public/cockpit/quotes.json
+          fi
+
+      - name: 提交并推送
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          git config user.name "cockpit-bot"
+          git config user.email "cockpit-bot@users.noreply.github.com"
+          DATE=$(python3 -c "import json;print(json.load(open('public/cockpit/quotes.json'))['updated'])")
+          git add public/cockpit/quotes.json
+          git commit -m "cockpit: 行情快照 ${DATE}"
+          git push origin HEAD:main
+
+      # push 会触发 EdgeOne 控制台的 Git 构建；这里再显式确认一次：
+      # 已有同一 commit 的部署就复用，没有就补建，并等到 Success。
+      - name: 确认 EdgeOne 部署完成
+        if: steps.diff.outputs.changed == 'true'
+        continue-on-error: true
+        env:
+          MAKERS_API_TOKEN: ${{ secrets.EDGEONE_PAGES_API_TOKEN }}
+          REUSE_COMMIT_DEPLOYMENT: 'true'
+        run: |
+          if [ -z "${MAKERS_API_TOKEN}" ]; then
+            echo "没有 EDGEONE_PAGES_API_TOKEN，跳过显式部署（依赖 push 自动构建）。"
+            exit 0
+          fi
+          export GITHUB_SHA=$(git rev-parse HEAD)
+          export GITHUB_REF_NAME=main
+          node scripts/guandan/deploy-git.mjs
