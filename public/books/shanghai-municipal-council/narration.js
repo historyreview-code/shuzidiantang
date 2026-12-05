@@ -47,7 +47,7 @@
     if (!pending.has(key)) {
       const controller = new AbortController();
       const fixed = voice.value === 'default' && ["intro-01","map-01-1"].includes(id);
-      const url = fixed ? '/books/shanghai-municipal-council/samples/' + id + '.mp3' : '/api/shanghai/speech?' + new URLSearchParams({block:id,voice:voice.value,v:'20261205b-road-sihang'});
+      const url = fixed ? 'https://cdn.jsdelivr.net/gh/historyreview-code/shuzidiantang@37e2e89d7b60cc6ea2f1c68d6d937d1d2c0ab3d0/public/books/shanghai-municipal-council/samples/' + id + '.mp3' : '/api/shanghai/speech?' + new URLSearchParams({block:id,voice:voice.value,v:'20261205b-road-sihang'});
       const promise = fetch(url, {signal: controller.signal})
         .then(resp => {if (!resp.ok || !resp.headers.get('content-type')?.includes('audio')) throw Error('audio');return resp.blob()});
       pending.set(key, {controller, promise});
