@@ -727,6 +727,25 @@
       const keep=rows.filter(r=>!splits(r));
       if(keep.length)rows=keep;
     }
+    // 领出时也不拆炸弹：手里牌还多、对手不急时，不把同点数≥4张拆成钢板/三带二/连对等普通牌型。
+    // 2026-12-06 修：机器领出时会把 4~5 张 2 拆出一个钢板/三带二（如 AAA+222），白送炸弹。
+    if(W.reserveBomb && !o.trick && rows.length>1 && !rows.some(r=>r.finish) && o.hand.length>6){
+      const oppMinL=Math.min(...o.counts.filter((c,i)=>i%2!==o.seat%2&&c>0),99);
+      if(oppMinL>2){
+        const nat={},all={};
+        for(const c of o.hand){all[c.r]=(all[c.r]||0)+1;if(!wild(c,o.level))nat[c.r]=(nat[c.r]||0)+1;}
+        const bombRanks=new Set();
+        for(const k of Object.keys(all)){
+          const rr=+k;if(rr>=16)continue;
+          const n=all[rr]||0,natN=nat[rr]||0;
+          if(rr===o.level){ if(natN>=3&&n>=4)bombRanks.add(rr); }
+          else if(n>=4)bombRanks.add(rr);
+        }
+        const splitsBomb=r=>r.move&&bombTier(r.move)===0&&!r.finish&&r.move.ids.some(id=>bombRanks.has(INDEX[id].r));
+        const keep=rows.filter(r=>!splitsBomb(r));
+        if(keep.length)rows=keep;
+      }
+    }
     // 用配牌去压对方小牌：浪费（除非能走完、对手快走完、或组成炸弹/同花顺）
     if(W.reserveWild && o.trick && bombTier(o.trick.move)===0 && o.trick.move.power<=8 && rows.length>1){
       const oppMinW=Math.min(...o.counts.filter((c,i)=>i%2!==o.seat%2));
