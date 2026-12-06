@@ -154,7 +154,7 @@ let difficulty='expert'; // 难度固定为最高（专家/高手），不提供
     el.querySelectorAll('.card .rank').forEach(r=>{r.style.fontSize=(narrow?12:20)+'px';});
     el.querySelectorAll('.card .suit').forEach(r=>{r.style.fontSize=(narrow?10:15)+'px';});
   }
-  function render(){const scrollEvent=$('.event-list')?.scrollTop||0;$('#app').innerHTML=`<div class="shell ${view==='practice'?'practice-view':''}"><header class="topbar"><a class="brand" href="#" data-action="home"><span class="brandmark" aria-hidden="true">♠</span><span><b>掼蛋大师 2.0</b></span></a><div class="header-actions">${view==='practice'&&!review&&!current().over?'<button class="button small" data-action="exitConfirm">退出</button>':''}<button class="button small reveal-btn" data-action="reveal"><span class="hint-long">${showAll?'收起全牌':'展开全牌'}</span><span class="hint-short">${showAll?'收牌':'明牌'}</span></button>${view!=='practice'||review?'<button class="button small" data-action="home">回牌桌</button>':''}<button class="button small menu-button" data-action="settings" aria-label="游戏菜单">菜单</button></div></header>${titleHTML()}<main>${view==='practice'?`<div class="workspace"><div>${gameHTML()}</div>${review?timelineHTML():''}</div>`:view==='tools'?coachHTML():view==='lobby'?lobbyPage():archivePage()}</main>${view==='practice'&&!review?'':`<footer class="footer">掼蛋大师 2.0 · 每一步可复盘</footer>`}</div>`;if($('.event-list'))$('.event-list').scrollTop=scrollEvent;try{fitHand();}catch(e){}try{renderSeatPop();}catch(e){}schedule();try{window.GuandanMetrics.refresh();}catch(e){}}
+  function render(){const scrollEvent=$('.event-list')?.scrollTop||0;$('#app').innerHTML=`<div class="shell ${view==='practice'?'practice-view':''}"><header class="topbar"><a class="brand" href="#" data-action="home"><span class="brandmark" aria-hidden="true">♠</span><span><b>掼蛋大师 2.0</b></span></a><div class="header-actions">${view==='practice'&&!review&&!current().over?'<button class="button small" data-action="exitConfirm">退出</button>':''}<button class="button small" data-action="multiplayer" aria-label="好友联机" title="好友联机">👥 联机</button><button class="button small reveal-btn" data-action="reveal"><span class="hint-long">${showAll?'收起全牌':'展开全牌'}</span><span class="hint-short">${showAll?'收牌':'明牌'}</span></button>${view!=='practice'||review?'<button class="button small" data-action="home">回牌桌</button>':''}<button class="button small menu-button" data-action="settings" aria-label="游戏菜单">菜单</button></div></header>${titleHTML()}<main>${view==='practice'?`<div class="workspace"><div>${gameHTML()}</div>${review?timelineHTML():''}</div>`:view==='tools'?coachHTML():view==='lobby'?lobbyPage():archivePage()}</main>${view==='practice'&&!review?'':`<footer class="footer">掼蛋大师 2.0 · 每一步可复盘</footer>`}</div>`;if($('.event-list'))$('.event-list').scrollTop=scrollEvent;try{fitHand();}catch(e){}try{renderSeatPop();}catch(e){}schedule();try{window.GuandanMetrics.refresh();}catch(e){}}
   const battleKey=()=>`${record.id}:${record.events.length}:${current().turn}:${botMode}`;
   function battleStatus(){if(dealWaiting)return record.perspective?'接手准备中 · 先熟悉手牌':'发牌整理中 · 尚未开打';if(review)return '复盘模式';if(current().over)return '本副完成';if(paused)return '可催促重试';if(current().turn===0&&!autoHero)return '';return botMode==='minimax'?`${seats[current().turn]}${battle.pending(battleKey())?'思考 · '+(turnClock.remaining()??30)+'秒':'准备出牌'}`:`${seats[current().turn]}出牌中`;}
   function updateBattleStatus(){const el=$('[data-battle-status]');if(el)el.textContent=battleStatus();}
@@ -244,7 +244,7 @@ let difficulty='expert'; // 难度固定为最高（专家/高手），不提供
     openModal(`<div class="eyebrow">MAIN MENU</div><h2>掼蛋大师 2.0</h2><p class="subtle">选择要进行的玩法</p>
     <div class="menu-cards">
       <button class="menu-card" data-action="new"><b>单人练习</b><span>与三位电脑玩家对局，可随时复盘</span></button>
-      <button class="menu-card gold" data-action="multiplayer"><b>好友联机</b><span>创建房间，邀请朋友一起打</span></button>
+      <button class="menu-card gold" data-action="multiplayer"><b>好友联机</b><span>创建房间，把邀请链接发到牌友群，点开就能进</span></button>
       <button class="menu-card" data-action="share"><b>分享给朋友</b><span>复制游戏链接，发到朋友圈或群里</span></button>
       <button class="menu-card" data-action="reviewStart"><b>复盘</b><span>逐步回看本局，可展开全部明牌</span></button>
     </div>
@@ -402,7 +402,7 @@ let difficulty='expert'; // 难度固定为最高（专家/高手），不提供
     case 'openRecord':{const r=db.records.find(x=>x.id===b.dataset.id);if(r){archive();setRecord(G.importRecord(G.clone(r)),true);if(!db.reviewed.includes(r.id)){db.reviewed.push(r.id);save();}render();window.scrollTo({top:0});}}break;
     case 'summary':summaryModal();break;
     case 'startProgression':startProgression();break;
-    case 'multiplayer':window.open('https://room.shuzidiantang.com/room.html','_blank','noopener');break;
+    case 'multiplayer':window.open('https://room.shuzidiantang.com/','_blank','noopener');break;
     case 'share':shareGame();break;
     case 'freeDeal':closeModal();archive();setRecord(createRecord(G.deal(freshSeed(),2,0)));toast('开始自由练习（打 2）');break;
     case 'nextRound':nextRoundChooser();break;
