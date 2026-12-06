@@ -248,6 +248,16 @@ export const works = [
     status: '18 秒循环',
   },
   {
+    id: 'westminster-abbey',
+    title: '威斯敏斯特大教堂 · 三维点云',
+    eyebrow: 'WebGL · 点云测绘',
+    href: '/westminster-abbey/',
+    image: '/westminster-abbey/cover.webp',
+    summary: '52 万个点重建的威斯敏斯特大教堂：拖拽旋转、剖面横纵切开、按材质筛点，拆解滑杆把建筑一层层摊开。',
+    tags: ['点云', 'WebGL', '建筑测绘'],
+    status: '站内新作',
+  },
+  {
     id: 'huanghe',
     title: '黄河 · 改道两千年',
     eyebrow: '交互图志 · 历史地理',

@@ -39,7 +39,7 @@ const icons: Record<string, string> = {
   'don-quixote-podcast': 'headphones', 'math-beauty-astra': 'spark', electricity: 'bolt', 'autumn-train': 'route',
   'tide-atlas': 'game', guandan: 'game', naoliceshi: 'grid', 'mini-games': 'game',
   'japan-sea-war': 'map', 'babylon-tower': 'play', 'single-bit-error': 'play', droplet: 'play',
-  'jilin-shipyards': 'map', huanghe: 'map', 'shanghai-time-map': 'map', shamanism: 'book',
+  'westminster-abbey': 'cube', 'jilin-shipyards': 'map', huanghe: 'map', 'shanghai-time-map': 'map', shamanism: 'book',
 };
 const toItem = (work: (typeof works)[number]): CatalogItem => ({
   id: work.id, title: work.title, href: work.href, image: work.image,
@@ -55,7 +55,7 @@ const workItem = (id: string): CatalogItem => {
 // 每个栏目显式列出条目，保证首页顺序与主编排一致。
 const groups: Record<string, string[]> = {
   screen: ['sisyphus-two-versions', 'japan-sea-war', 'don-quixote-podcast', 'babylon-tower', 'single-bit-error', 'droplet', 'math-beauty-astra', 'electricity', 'autumn-train'],
-  code: ['tide-atlas', 'guandan', 'shanghai-settlement-atlas', 'pelican-in-motion', 'naoliceshi', 'mini-games', 'shanghai-time-map'],
+  code: ['tide-atlas', 'guandan', 'shanghai-settlement-atlas', 'westminster-abbey', 'pelican-in-motion', 'naoliceshi', 'mini-games', 'shanghai-time-map'],
 };
 
 

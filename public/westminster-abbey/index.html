@@ -1,0 +1,1910 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>威斯敏斯特大教堂 · 三维点云重建</title>
+<meta name="description" content="52 万个点重建的威斯敏斯特大教堂：拖拽旋转、剖面切开、按材质筛点，拆解百分比把建筑一层层摊开。">
+<link rel="canonical" href="https://shuzidiantang.com/westminster-abbey/">
+<meta property="og:title" content="威斯敏斯特大教堂 · 三维点云重建">
+<meta property="og:description" content="52 万个点重建的威斯敏斯特大教堂：拖拽旋转、剖面切开、按材质筛点。">
+<meta property="og:url" content="https://shuzidiantang.com/westminster-abbey/">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://shuzidiantang.com/westminster-abbey/cover.webp">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+:root{
+  --bg:#0b0e13; --panel:#12161d; --line:#252c38; --tx:#e9e6df; --tx2:#9aa3b2; --tx3:#6b7484;
+  --acc:#e8b23a; --acc2:#5ec8e5; --ok:#57c08a; --bad:#e5645a; --side-w:340px;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--tx);
+  font:13px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Noto Sans CJK SC","Microsoft YaHei",system-ui,sans-serif;
+  overflow:hidden;-webkit-text-size-adjust:100%}
+#app{display:grid;grid-template-columns:minmax(0,1fr) var(--side-w);height:100vh;height:100dvh;min-height:0}
+#stage{position:relative;min-width:0;min-height:0;overflow:hidden;background:var(--bg)}
+#gl{position:absolute;left:0;top:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline:none}
+#gl.drag{cursor:grabbing}
+#gl:focus-visible{box-shadow:inset 0 0 0 2px var(--acc2)}
+
+#hud{position:absolute;left:14px;top:11px;right:14px;pointer-events:none;display:flex;flex-direction:column;gap:5px}
+#hud h1{margin:0;font-size:15px;font-weight:650;letter-spacing:.02em;text-shadow:0 1px 6px #000}
+#hud .sub{color:var(--tx2);font-size:11.5px;text-shadow:0 1px 6px #000}
+#chips{display:flex;flex-wrap:wrap;gap:5px;min-height:0}
+.chip{background:rgba(18,22,29,.88);border:1px solid var(--line);border-radius:999px;padding:1px 9px;font-size:11.5px;color:var(--tx2);white-space:nowrap}
+.chip b{color:var(--tx);font-weight:600}
+
+#marks{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.mk{position:absolute;left:0;top:0;transform:translate(-9999px,-9999px);display:flex;align-items:center;gap:5px;
+  padding:2px 9px 2px 5px;border-radius:999px;border:1px solid rgba(94,200,229,.42);background:rgba(10,14,20,.84);
+  color:#d7eef6;font:inherit;font-size:11.5px;line-height:18px;white-space:nowrap;pointer-events:auto;cursor:pointer;visibility:hidden}
+.mk svg{width:15px;height:15px;flex:none;stroke:#5ec8e5;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.mk:hover,.mk:focus-visible{border-color:#5ec8e5;background:rgba(14,26,38,.96);outline:none}
+
+#tip{position:absolute;left:0;top:0;transform:translate(-9999px,-9999px);pointer-events:none;background:rgba(10,14,20,.93);
+  border:1px solid var(--line);border-radius:6px;padding:2px 8px;font-size:12px;white-space:nowrap;visibility:hidden}
+#tip small{color:var(--tx2);margin-left:6px}
+
+#scale{position:absolute;left:14px;bottom:12px;pointer-events:none;font-size:11px;color:var(--tx2);text-shadow:0 1px 4px #000}
+#scale i{display:block;height:6px;border:1px solid var(--tx2);border-top:0;width:80px;margin-top:2px}
+#compass{position:absolute;right:14px;bottom:12px;width:40px;height:40px;pointer-events:none}
+#compass text{font-size:7px;fill:#9aa3b2;text-anchor:middle}
+#msg{position:absolute;inset:0;display:none;align-items:center;justify-content:center;padding:24px;text-align:center;color:var(--tx2)}
+
+/* ---------- 侧栏 ---------- */
+#side{background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;overflow-x:hidden;min-height:0;min-width:0;
+  scrollbar-width:thin;scrollbar-color:#2c3442 transparent;overscroll-behavior:contain}
+#sheet{display:none;align-items:center;gap:8px;width:100%;padding:8px 12px;background:#171c25;border:0;border-bottom:1px solid var(--line);
+  color:var(--tx);font:inherit;font-size:12.5px;cursor:pointer;text-align:left}
+#sheet b{margin-left:auto;color:var(--tx2);font-weight:500}
+#sheet .q{color:var(--acc2);border:1px solid var(--line);border-radius:6px;padding:1px 8px;font-size:12px}
+.sec{padding:0 14px 13px}
+#side h2{font-size:11.5px;font-weight:650;color:var(--tx2);letter-spacing:.06em;margin:0;padding:12px 0 6px;display:flex;align-items:center;gap:8px}
+#side h2 .val{margin-left:auto;font-weight:500;letter-spacing:0;color:var(--tx);font-variant-numeric:tabular-nums}
+#side h2 .act{margin-left:auto;font:inherit;font-size:11.5px;font-weight:500;letter-spacing:0;color:var(--acc2);background:none;border:0;padding:2px 6px;border-radius:5px;cursor:pointer}
+#side h2 .act:hover{background:#1d2531}
+#side h2 .act[disabled]{color:var(--tx3);cursor:default;background:none}
+#side h2 .act[disabled]+.act,[disabled]{opacity:.4}
+.btns{display:flex;flex-wrap:wrap;gap:6px}
+.btn{background:#1d2430;border:1px solid var(--line);color:var(--tx);border-radius:6px;padding:4px 10px;font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}
+.btn:hover{background:#252e3d}
+.btn.on{background:#2a2412;border-color:#5a4a1e;color:#f0cf7a}
+.btn.sm{padding:1px 7px;font-size:11.5px}
+.btn[disabled]{opacity:.4;cursor:default}
+.hint{color:var(--tx3);font-size:11.5px;margin-top:6px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:20px;background:none;margin:0;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:#2a3240}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--tx);margin-top:-5px;border:0}
+input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:#2a3240}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--tx);border:0}
+input[type=range]:disabled{opacity:.35;cursor:default}
+.row{display:flex;align-items:center;gap:8px}
+.row .val{flex:none;min-width:74px;text-align:right;color:var(--tx2);font-size:11.5px;font-variant-numeric:tabular-nums}
+.clip{padding:6px 8px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;background:#141922}
+.clip .tg{display:flex;align-items:center;gap:6px;flex:1 1 auto;min-width:0;cursor:pointer}
+.clip .tg input{accent-color:var(--acc);margin:0}
+.clip .dim{color:var(--tx3);font-size:11.5px}
+
+.lg{display:flex;align-items:center;gap:8px;width:100%;padding:4px 6px;border:1px solid transparent;background:none;color:inherit;font:inherit;text-align:left;border-radius:6px;cursor:pointer}
+.lg:hover{background:#1b2230}
+.lg:focus-visible{outline:1px solid var(--acc2)}
+.lg .sw{width:22px;height:12px;border-radius:3px;flex:none;border:1px solid rgba(255,255,255,.2)}
+.lg .nm{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lg .ct{flex:none;font-variant-numeric:tabular-nums;color:var(--tx3);font-size:11.5px}
+.lg .ct b{color:var(--tx);font-weight:600}
+.lg .solo{flex:none;border:1px solid var(--line);background:none;color:var(--tx3);border-radius:4px;font:inherit;font-size:10.5px;padding:0 5px;line-height:16px;cursor:pointer;visibility:hidden}
+.lg:hover .solo,.lg:focus-within .solo{visibility:visible}
+.lg.off{opacity:.45}
+.lg.off .nm{text-decoration:line-through}
+.lg.off .ct b{color:var(--tx3)}
+
+.cl{display:flex;align-items:center;gap:8px;width:100%;padding:3px 6px;border:0;background:none;color:inherit;font:inherit;text-align:left;border-radius:6px;cursor:pointer}
+.cl:hover{background:#1b2230}
+.cl:focus-visible{outline:1px solid var(--acc2)}
+.cl.sel{background:#231d10;box-shadow:inset 2px 0 0 var(--acc)}
+.cl .dot{width:7px;height:7px;border-radius:50%;flex:none;background:#3a4350}
+.cl.sel .dot{background:var(--acc)}
+.cl .nm{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cl .nm small{color:var(--tx3);font-size:11px;margin-left:6px}
+.cl .n{flex:none;color:var(--tx3);font-size:11px;font-variant-numeric:tabular-nums}
+.sl{display:flex;align-items:center;gap:8px;width:100%;padding:3px 6px;border:0;background:none;color:inherit;font:inherit;text-align:left;border-radius:6px;cursor:pointer}
+.sl:hover{background:#1b2230}
+.sl svg{width:16px;height:16px;flex:none;stroke:#5ec8e5;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.sl .nm{flex:1 1 auto}
+.sl .n{color:var(--tx3);font-size:11px}
+
+.dimtable{display:grid;grid-template-columns:1fr auto;gap:2px 10px;font-size:12px}
+.dimtable span{color:var(--tx2)}
+.dimtable b{font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+.note{color:var(--tx3);font-size:11.5px;margin:8px 0 0}
+.chk{font-size:11.5px;color:var(--tx2);border:1px solid var(--line);border-radius:8px;padding:7px 9px;background:#141922;word-break:break-word}
+.chk.ok{border-color:#1f4a35;color:#bfe9d3}
+.chk.bad{border-color:#5a2a26;color:#f3b9b3}
+.chk b{color:var(--tx);font-weight:600}
+
+/* ---------- 窄窗口：侧栏收窄 / 折叠，把空间让给教堂 ---------- */
+@media (max-width:1180px){ :root{--side-w:296px} }
+@media (max-width:980px){ :root{--side-w:258px} #hud .sub{display:none} .cl .nm small{display:none} }
+@media (max-width:820px){
+  #app{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
+  #side{border-left:0;border-top:1px solid var(--line);max-height:44dvh}
+  #sheet{display:flex}
+  #side.collapsed{max-height:none;overflow:hidden}
+  #side.collapsed .sec{display:none}
+  #hud h1{font-size:14px}
+  .sec{padding:0 12px 12px}
+}
+@media (max-width:480px){ #hud .sub{display:none} #compass{width:32px;height:32px} }
+</style>
+</head>
+<body>
+<div id="app">
+  <main id="stage">
+    <canvas id="gl" tabindex="0" aria-label="威斯敏斯特大教堂三维点云，可拖拽旋转、滚轮缩放、点击构件聚焦"></canvas>
+    <div id="marks"></div>
+    <a id="back-works" href="/works/" style="position:absolute;right:14px;top:11px;z-index:6;pointer-events:auto;background:rgba(18,22,29,.9);border:1px solid #252c38;border-radius:999px;padding:3px 11px;font-size:11.5px;color:#9aa3b2;text-decoration:none;backdrop-filter:blur(6px)">← 作品馆</a>
+    <div id="hud">
+      <h1>威斯敏斯特大教堂 · 三维点云</h1>
+      <div class="sub" id="hudsub"></div>
+      <div id="chips"></div>
+    </div>
+    <div id="tip"></div>
+    <div id="scale"><span id="scaleTxt">50 m</span><i id="scaleBar"></i></div>
+    <svg id="compass" viewBox="0 0 40 40" aria-hidden="true">
+      <circle cx="20" cy="20" r="17" fill="rgba(10,14,20,.6)" stroke="#3a4352"/>
+      <g id="needle"><path d="M20 7 L24 20 L20 17 L16 20 Z" fill="#e8b23a"/><path d="M20 33 L24 20 L20 23 L16 20 Z" fill="#4a5464"/></g>
+    </svg>
+    <div id="msg"></div>
+  </main>
+
+  <aside id="side" class="collapsed">
+    <button id="sheet" type="button" aria-expanded="false">
+      <span>面板 · 拆解 / 剖切 / 图例 / 构件</span>
+      <span class="q" id="sheetReset">复位</span>
+      <b id="sheetArrow">▴</b>
+    </button>
+
+    <section class="sec">
+      <h2>视图</h2>
+      <div class="btns">
+        <button class="btn" id="btnReset" type="button">复位</button>
+        <button class="btn" id="btnAbbey" type="button">教堂</button>
+        <button class="btn" id="btnSite" type="button">全景</button>
+        <button class="btn" id="btnZoomIn" type="button" aria-label="放大">＋</button>
+        <button class="btn" id="btnZoomOut" type="button" aria-label="缩小">－</button>
+      </div>
+      <div class="hint">拖拽旋转 · 滚轮缩放 · 右键或 Shift 拖拽平移 · 点击构件聚焦 · Esc 取消</div>
+    </section>
+
+    <section class="sec">
+      <h2>拆解 <span class="val" id="expVal">0%</span></h2>
+      <input type="range" id="exp" min="0" max="100" step="1" value="0" aria-label="拆解程度">
+    </section>
+
+    <section class="sec">
+      <h2>剖切</h2>
+      <div class="clip">
+        <div class="row">
+          <label class="tg"><input type="checkbox" id="cxOn"> 横剖 <span class="dim">垂直于中轴</span></label>
+          <button class="btn sm" id="cxFlip" type="button">反向</button>
+          <button class="btn sm" id="cxView" type="button">正视</button>
+        </div>
+        <div class="row"><input type="range" id="cxPos" min="-80" max="90" step="0.5" value="-20" aria-label="横剖面位置"><span class="val" id="cxVal">x = −20 m</span></div>
+      </div>
+      <div class="clip">
+        <div class="row">
+          <label class="tg"><input type="checkbox" id="czOn"> 纵剖 <span class="dim">沿中轴</span></label>
+          <button class="btn sm" id="czFlip" type="button">反向</button>
+          <button class="btn sm" id="czView" type="button">正视</button>
+        </div>
+        <div class="row"><input type="range" id="czPos" min="-50" max="50" step="0.5" value="0" aria-label="纵剖面位置"><span class="val" id="czVal">z = 0 m</span></div>
+      </div>
+      <div class="hint">剖切面在世界空间，拆解后仍与切面对齐；橙色为剖切线。</div>
+    </section>
+
+    <section class="sec">
+      <h2>图例 · 材质 <button class="act" id="btnClearFilter" type="button" disabled>清除筛选</button></h2>
+      <div id="legend"></div>
+      <div class="hint">点一行开关该材质；“仅”只看这一种。数字 = 当前可见点数 / 总点数。</div>
+    </section>
+
+    <section class="sec">
+      <h2>构件 <button class="act" id="btnClearFocus" type="button" disabled>取消聚焦</button></h2>
+      <div id="comps"></div>
+    </section>
+
+    <section class="sec">
+      <h2>周边简图</h2>
+      <div id="siteList"></div>
+      <div class="hint">周边为示意简图，非测绘；点击可移向该处。</div>
+    </section>
+
+    <section class="sec">
+      <h2>比例与尺寸</h2>
+      <div class="dimtable">
+        <span>外部全长</span><b>161 m</b>
+        <span>中殿拱顶净高</span><b>31 m</b>
+        <span>西塔总高</span><b>68.7 m</b>
+        <span>中殿宽</span><b>11.6 m</b>
+        <span>含侧廊宽</span><b>26 m</b>
+        <span>耳堂总长</span><b>62 m</b>
+        <span>北耳堂玫瑰窗直径</span><b>9.2 m</b>
+        <span>议事厅直径</span><b>18 m</b>
+      </div>
+      <p class="note">全长、拱顶高、西塔高取自威斯敏斯特大教堂新闻办与维基百科条目（外部 530 ft、拱顶 101 ft 8 in、西塔 225 ft 4 in）；玫瑰窗、议事厅等细部为近似值。</p>
+    </section>
+
+    <section class="sec">
+      <h2>一致性自检 <button class="act" id="btnCheck" type="button">重新自检</button></h2>
+      <div id="chk" class="chk">尚未运行</div>
+    </section>
+  </aside>
+</div>
+
+<script>
+/* ============================================================================
+   威斯敏斯特大教堂 · 三维点云重建
+   - 几何：按真实尺寸程序化生成（1 单位 = 1 米），约 40 万点
+   - 渲染：原生 WebGL2，无外部依赖，单文件可直接打开
+   - 校验：图例点数由 CPU 按状态统计；自检用 Transform Feedback 回读 GPU 实际绘制点数比对
+   ========================================================================== */
+(() => {
+'use strict';
+const $ = (s, r) => (r || document).querySelector(s);
+const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+
+/* ---------- 1. 尺寸（米） ---------- */
+const DIM = {
+  xTowW:-75.3, xTowE:-65.8, xCrossW:-5.8, xCrossE:5.8, xChoirE:41.8,
+  apseR:13.0, xLCW:54.8, xLCApse:71.8,
+  naveHW:5.8, wallIn:5.2, wallOut:6.4, aisleIn:12.0, aisleOut:13.0,
+  tranIn:5.8, tranOut:7.0, tranZ:31.0,
+  hCap:9.0, hAisleSpring:9.0, hAisleApex:13.5, hAisleTop:14.0,
+  hTrif0:13.2, hCler0:18.0,
+  hVaultSpring:24.0, hVaultApex:31.0, hWallTop:30.2, hRidge:37.5,
+  hTower:60.0, hTowerTop:68.7, hLantern:42.5, hLanternTop:46.5,
+};
+const BAY_N = 11, BAYW = (DIM.xCrossW - DIM.xTowE) / BAY_N;
+const CHOIR_N = 6, BAYC = (DIM.xChoirE - DIM.xCrossE) / CHOIR_N;
+const DS = 0.55;                      // 全局密度系数（墙面约 8 点/㎡）
+
+/* ---------- 2. 材质 / 构件 ---------- */
+const MATS = [
+  {id:'stone',  name:'石材',       colors:[[216,207,189],[201,192,175],[188,180,166]]},
+  {id:'glass',  name:'彩窗玻璃',   colors:[[63,123,224],[122,79,208],[42,163,154],[196,62,48],[232,178,58],[92,152,238]]},
+  {id:'lead',   name:'铅皮屋顶',   colors:[[139,150,163],[122,133,147]]},
+  {id:'timber', name:'木构',       colors:[[154,106,63],[134,90,54]]},
+  {id:'gilt',   name:'镀金',       colors:[[240,192,74],[224,172,52]]},
+  {id:'marble', name:'大理石铺地', colors:[[124,133,119],[140,96,88],[92,104,96],[150,146,132]]},
+  {id:'water',  name:'泰晤士河水', colors:[[52,132,198],[70,152,214]]},
+  {id:'ground', name:'场地铺装',   colors:[[116,119,128],[104,107,117]]},
+  {id:'context',name:'周边建筑',   colors:[[146,154,172],[128,136,154]]},
+  {id:'grass',  name:'草坪与树木', colors:[[79,143,74],[98,160,86],[62,118,62]]},
+];
+const M = {}; MATS.forEach((m, i) => { M[m.id] = i; });
+const NM = MATS.length;
+
+const COMPS = [
+  {id:'nave',        name:'中殿',           note:'拱廊 · 三层廊 · 高侧窗'},
+  {id:'vault',       name:'中殿拱顶',       note:'31 m 肋拱顶'},
+  {id:'aisles',      name:'侧廊',           note:'南北侧廊与披屋面'},
+  {id:'buttress',    name:'飞扶壁',         note:'跨越侧廊的飞拱'},
+  {id:'westfront',   name:'西立面',         note:'大西窗与正门'},
+  {id:'towers',      name:'西塔与尖塔',     note:'68.7 m 双塔'},
+  {id:'crossing',    name:'交叉部与灯笼塔', note:'十字交叉部'},
+  {id:'ntransept',   name:'北耳堂',         note:'北立面三门'},
+  {id:'rose',        name:'玫瑰窗',         note:'南北耳堂玫瑰窗'},
+  {id:'stransept',   name:'南耳堂',         note:'南立面'},
+  {id:'choir',       name:'唱诗班席与圣所', note:'唱诗班席 · 高祭坛'},
+  {id:'apse',        name:'后殿与回廊',     note:'五边后殿 · 放射礼拜堂'},
+  {id:'ladychapel',  name:'亨利七世礼拜堂', note:'扇形拱顶 · 飞扶壁'},
+  {id:'chapterhouse',name:'议事厅',         note:'八边形 · 中央柱'},
+  {id:'cloister',    name:'修道院回廊',     note:'回廊庭院'},
+  {id:'roof',        name:'屋顶',           note:'铅皮屋面'},
+  {id:'site',        name:'周边场地',       note:'泰晤士河与威斯敏斯特宫'},
+];
+const C = {}; COMPS.forEach((c, i) => { c.idx = i; C[c.id] = i; });
+const NC = COMPS.length;
+
+/* ---------- 3. 点云生成 ---------- */
+const CAP = 1200000, STRIDE = 24;
+const BUF = new ArrayBuffer(CAP * STRIDE);
+const F32 = new Float32Array(BUF), U8 = new Uint8Array(BUF), I8 = new Int8Array(BUF);
+let N = 0;
+const EXS = 0.4;                       // int8 拆解向量 → 米
+let EXP = [0, 0, 0];
+const setExp = (x, y, z) => { EXP = [Math.round(x / EXS), Math.round(y / EXS), Math.round(z / EXS)]; };
+
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+const rnd = mulberry32(1245);
+const LIGHT = (() => { const v = [-0.42, 0.78, -0.46], l = Math.hypot(...v); return v.map(x => x / l); })();
+const AMB = 0.58, DIF = 0.46;
+
+function add(x, y, z, c, m, sh, tint, sz) {
+  if (N >= CAP) return;
+  const o = N * STRIDE, p = o >> 2;
+  F32[p] = x; F32[p + 1] = y; F32[p + 2] = z;
+  const pal = MATS[m].colors;
+  const col = pal[tint < 0 ? ((rnd() * pal.length) | 0) : (tint % pal.length)];
+  const k = sh * (0.9 + 0.2 * rnd());
+  U8[o + 12] = col[0] * k > 255 ? 255 : col[0] * k;
+  U8[o + 13] = col[1] * k > 255 ? 255 : col[1] * k;
+  U8[o + 14] = col[2] * k > 255 ? 255 : col[2] * k;
+  U8[o + 15] = sz === undefined ? 255 : Math.max(8, Math.min(255, Math.round(sz * 255)));   // alpha 通道存逐点尺寸系数
+  U8[o + 16] = c; U8[o + 17] = m;
+  I8[o + 20] = EXP[0]; I8[o + 21] = EXP[1]; I8[o + 22] = EXP[2];
+  N++;
+}
+
+/* 洞口：0 圆 / 1 矩形 / 2 尖拱 / 3 椭圆 */
+function inOp(op, u, v) {
+  if (op.k === 0) { const a = u - op.u, b = v - op.v; return a * a + b * b <= op.r * op.r; }
+  if (op.k === 1) return u >= op.u - op.w / 2 && u <= op.u + op.w / 2 && v >= op.v && v <= op.v + op.h;
+  if (op.k === 3) { const a = (u - op.u) / (op.w / 2), b = (v - op.v) / op.h; return a * a + b * b <= 1; }
+  const a = Math.abs(u - op.u); if (a > op.w / 2 || v < op.v) return false;
+  const vv = v - op.v - op.h; if (vv <= 0) return true;
+  const cx = (op.rise * op.rise - op.w * op.w / 4) / op.w, r = cx + op.w / 2, t = a + cx;
+  return t * t + vv * vv <= r * r;
+}
+const circ = (u, v, r) => ({ k: 0, u, v, r });
+const arch = (u, v, w, h, rise) => ({ k: 2, u, v, w, h, rise });
+function archPts(w, rise, n) {           // 尖拱轮廓，局部坐标（u 相对中心，v 相对起拱线）
+  // 左拱弧：圆心 (+cx,0)、半径 r，从 (-w/2,0) 走到拱顶 (0,rise)；角度从 π 收到 π-am
+  const cx = (rise * rise - w * w / 4) / w, r = cx + w / 2, out = [];
+  if (!(r > 1e-6)) return [[-w / 2, 0], [0, Math.max(rise, 0)], [w / 2, 0]];
+  const am = Math.acos(Math.max(-1, Math.min(1, cx / r)));
+  for (let i = 0; i <= n; i++) { const a = Math.PI - am * i / n; out.push([cx + r * Math.cos(a), r * Math.sin(a)]); }
+  for (let i = n - 1; i >= 0; i--) { const a = Math.PI - am * i / n; out.push([-cx - r * Math.cos(a), r * Math.sin(a)]); }
+  return out;
+}
+
+/* 基础图元 */
+function quad(c, m, p0, du, dv, dens, o) {
+  o = o || {};
+  const lu = Math.hypot(du[0], du[1], du[2]), lv = Math.hypot(dv[0], dv[1], dv[2]);
+  if (!(lu > 1e-6) || !(lv > 1e-6) || !(dens > 0)) return;
+  let nx = du[1] * dv[2] - du[2] * dv[1], ny = du[2] * dv[0] - du[0] * dv[2], nz = du[0] * dv[1] - du[1] * dv[0];
+  const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
+  const f = o.f === undefined ? 1 : o.f;
+  const d = (nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2]) * f;
+  const sh = (o.sh === undefined ? 1 : o.sh) * (AMB + DIF * (d > 0 ? d : 0));
+  const jit = o.jit === undefined ? 0.05 : o.jit;
+  const cnt = Math.round(lu * lv * dens);
+  const ops = o.open, keep = o.keep, tint = o.tint;
+  for (let i = 0; i < cnt; i++) {
+    const u = rnd(), v = rnd();                       // 0..1 分数坐标；洞口判定用米
+    if (ops) { let hit = false; for (let k = 0; k < ops.length; k++) if (inOp(ops[k], u * lu, v * lv)) { hit = true; break; } if (hit) continue; }
+    if (keep) { let hit = false; for (let k = 0; k < keep.length; k++) if (inOp(keep[k], u * lu, v * lv)) { hit = true; break; } if (!hit) continue; }
+    const j = (rnd() * 2 - 1) * jit;
+    add(p0[0] + du[0] * u + dv[0] * v + nx * j, p0[1] + du[1] * u + dv[1] * v + ny * j, p0[2] + du[2] * u + dv[2] * v + nz * j,
+      c, m, sh, tint === undefined ? (rnd() < 0.5 ? 0 : 1) : tint);
+  }
+}
+const wallZ = (c, m, x0, x1, z, y0, y1, dens, ops, o) => quad(c, m, [x0, y0, z], [x1 - x0, 0, 0], [0, y1 - y0, 0], dens, Object.assign({ open: ops }, o || {}));
+const wallX = (c, m, z0, z1, x, y0, y1, dens, ops, o) => quad(c, m, [x, y0, z0], [0, 0, z1 - z0], [0, y1 - y0, 0], dens, Object.assign({ open: ops }, o || {}));
+const slab = (c, m, x0, x1, z0, z1, y, dens, o) => quad(c, m, [x0, y, z0], [x1 - x0, 0, 0], [0, 0, z1 - z0], dens, Object.assign({ f: -1 }, o || {}));
+const wallSeg = (c, m, ax, az, bx, bz, y0, y1, dens, ops, o) => quad(c, m, [ax, y0, az], [bx - ax, 0, bz - az], [0, y1 - y0, 0], dens, Object.assign({ open: ops }, o || {}));
+
+function line(c, m, a, b, sp, th, sh, o) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
+  const L = Math.hypot(dx, dy, dz); if (L < 1e-6) return;
+  const cnt = Math.max(1, Math.round(L / sp));
+  const t = o && o.tint !== undefined ? o.tint : 0, ps = o && o.sz;
+  for (let i = 0; i < cnt; i++) {
+    const k = rnd();
+    add(a[0] + dx * k + (rnd() - 0.5) * th, a[1] + dy * k + (rnd() - 0.5) * th, a[2] + dz * k + (rnd() - 0.5) * th, c, m, sh === undefined ? 0.85 : sh, t, ps);
+  }
+}
+function poly2(c, m, pts, map, sp, th, sh, o) {
+  for (let i = 0; i < pts.length - 1; i++) line(c, m, map(pts[i][0], pts[i][1]), map(pts[i + 1][0], pts[i + 1][1]), sp, th, sh, o);
+}
+function ring(c, m, cx, cy, cz, r, plane, sp, th, sh, o) {
+  const cnt = Math.max(8, Math.round(2 * Math.PI * r / sp));
+  const t = o && o.tint !== undefined ? o.tint : 0, ps = o && o.sz;
+  for (let i = 0; i < cnt; i++) {
+    const a = rnd() * 6.283185307, ca = Math.cos(a) * r, sa = Math.sin(a) * r;
+    const jx = (rnd() - 0.5) * th, jy = (rnd() - 0.5) * th, jz = (rnd() - 0.5) * th;
+    if (plane === 0) add(cx + ca + jx, cy + sa + jy, cz + jz, c, m, sh, t, ps);
+    else if (plane === 1) add(cx + jx, cy + sa + jy, cz + ca + jz, c, m, sh, t, ps);
+    else add(cx + ca + jx, cy + jy, cz + sa + jz, c, m, sh, t, ps);
+  }
+}
+function tri(c, m, a, b, cc, dens, o) {
+  o = o || {};
+  const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = cc[0] - a[0], vy = cc[1] - a[1], vz = cc[2] - a[2];
+  let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+  const nl = Math.hypot(nx, ny, nz) || 1;
+  const cnt = Math.round(nl * 0.5 * dens);            // nl = |u×v|，三角形面积 = |u×v|/2
+  nx /= nl; ny /= nl; nz /= nl;
+  if (o.up && ny < 0) { nx = -nx; ny = -ny; nz = -nz; }
+  const f = o.f === undefined ? 1 : o.f;
+  const d = (nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2]) * f;
+  const sh = (o.sh === undefined ? 1 : o.sh) * (AMB + DIF * (d > 0 ? d : 0));
+  const tint = o.tint === undefined ? (rnd() < 0.5 ? 0 : 1) : o.tint;
+  for (let i = 0; i < cnt; i++) {
+    let u = rnd(), v = rnd(); if (u + v > 1) { u = 1 - u; v = 1 - v; }
+    add(a[0] + ux * u + vx * v, a[1] + uy * u + vy * v, a[2] + uz * u + vz * v, c, m, sh, tint);
+  }
+}
+/* 棱柱 / 圆柱 / 锥 / 棱锥 */
+function prism(c, m, cx, cz, r0, r1, y0, y1, dens, o) {
+  o = o || {};
+  const sides = o.sides || 0, rot = o.rot || 0;
+  const a0 = (o.a0 === undefined ? 0 : o.a0) + rot, a1 = (o.a1 === undefined ? 6.283185307 : o.a1) + rot;
+  const sl = Math.hypot(r0 - r1, y1 - y0);
+  const cnt = Math.round((a1 - a0) * Math.max(r0, r1) * sl * dens);
+  const tint = o.tint === undefined ? (rnd() < 0.5 ? 0 : 1) : o.tint;
+  const f = o.f === undefined ? 1 : o.f, sh0 = o.sh === undefined ? 1 : o.sh;
+  const dy = y1 - y0, dr = r0 - r1, l = Math.hypot(dy, dr) || 1;
+  for (let i = 0; i < cnt; i++) {
+    const t = rnd();
+    let aa, R, nx, nz;
+    if (sides) {
+      const da = (a1 - a0) / sides, s = (rnd() * sides) | 0, sa0 = a0 + da * s, half = da / 2, mid = sa0 + half;
+      aa = sa0 + da * rnd();
+      R = (r0 - dr * t) * Math.cos(half) / Math.cos(aa - mid);     // dr = r0 - r1：r1<r0 收尖，r1>r0 外扩
+      nx = Math.cos(mid); nz = Math.sin(mid);
+    } else {
+      aa = a0 + (a1 - a0) * rnd();
+      R = r0 - dr * t;
+      nx = Math.cos(aa); nz = Math.sin(aa);
+    }
+    const d = (nx * dy * LIGHT[0] + dr * LIGHT[1] + nz * dy * LIGHT[2]) / l * f;
+    add(cx + R * Math.cos(aa), y0 + dy * t, cz + R * Math.sin(aa), c, m, sh0 * (AMB + DIF * (d > 0 ? d : 0)), tint);
+  }
+}
+/* 尖拱拱顶 */
+function vaultProf(hw, rise) { const cx = (rise * rise - hw * hw) / (2 * hw); return { cx, r: cx + hw, phi: Math.atan2(rise, cx) }; }
+function vaultY(z, hw, spring, rise) {
+  const p = vaultProf(hw, rise), a = Math.min(Math.abs(z), hw) + p.cx;
+  return spring + Math.sqrt(Math.max(0, p.r * p.r - a * a));
+}
+function vaultSurf(c, m, a0, a1, hw, spring, rise, dens, zc, axis, o) {
+  const p = vaultProf(hw, rise), L = a1 - a0, arcLen = p.r * p.phi;
+  const cnt = Math.round(L * arcLen * dens);
+  const sh = o && o.sh !== undefined ? o.sh : 0.82;
+  for (let i = 0; i < cnt; i++) {
+    const t = rnd(), s = rnd() < 0.5 ? -1 : 1, ph = p.phi * t;
+    const zz = s * (-p.cx + p.r * Math.cos(ph)), y = spring + p.r * Math.sin(ph), a = a0 + rnd() * L;
+    const k = sh * (0.92 + 0.16 * rnd());
+    if (axis === 0) add(a, y, zc + zz, c, m, k, rnd() < 0.5 ? 0 : 1);
+    else add(zc + zz, y, a, c, m, k, rnd() < 0.5 ? 0 : 1);
+  }
+}
+function vaultRib(c, m, a0, z0, a1, z1, hw, spring, rise, zc, axis, sp, th, sh) {
+  const L = Math.hypot(a1 - a0, z1 - z0), cnt = Math.max(2, Math.round(L / sp));
+  for (let i = 0; i < cnt; i++) {
+    const t = rnd(), a = a0 + (a1 - a0) * t, z = z0 + (z1 - z0) * t;
+    const y = vaultY(z, hw, spring, rise) - rnd() * th;
+    if (axis === 0) add(a + (rnd() - 0.5) * th * 0.6, y, zc + z, c, m, sh, 0);
+    else add(zc + z, y, a + (rnd() - 0.5) * th * 0.6, c, m, sh, 0);
+  }
+}
+function ribVault(c, x0, x1, nb, bw, hw, spring, rise, zc, axis) {
+  vaultSurf(c, M.stone, x0, x1, hw, spring, rise, 13 * DS, zc, axis, { sh: 0.8 });
+  for (let i = 0; i <= nb; i++) { const xb = x0 + i * bw; vaultRib(c, M.stone, xb, -hw, xb, hw, hw, spring, rise, zc, axis, 0.11, 0.14, 1.0); }
+  for (let i = 0; i < nb; i++) {
+    const xa = x0 + i * bw, xb = xa + bw, xm = (xa + xb) / 2;
+    vaultRib(c, M.stone, xa, -hw, xb, hw, hw, spring, rise, zc, axis, 0.11, 0.14, 0.98);
+    vaultRib(c, M.stone, xa, hw, xb, -hw, hw, spring, rise, zc, axis, 0.11, 0.14, 0.98);
+    vaultRib(c, M.stone, xa, -hw, xm, 0, hw, spring, rise, zc, axis, 0.11, 0.14, 0.95);
+    vaultRib(c, M.stone, xa, hw, xm, 0, hw, spring, rise, zc, axis, 0.11, 0.14, 0.95);
+    vaultRib(c, M.stone, xb, -hw, xm, 0, hw, spring, rise, zc, axis, 0.11, 0.14, 0.95);
+    vaultRib(c, M.stone, xb, hw, xm, 0, hw, spring, rise, zc, axis, 0.11, 0.14, 0.95);
+  }
+  const y = spring + rise;
+  if (axis === 0) line(c, M.stone, [x0, y, zc], [x1, y, zc], 0.11, 0.12, 1.05);
+  else line(c, M.stone, [zc, y, x0], [zc, y, x1], 0.11, 0.12, 1.05);
+}
+/* 环形墙段：ops 以段中点为原点 */
+function ringSeg(c, m, cx, cz, R, t0, t1, y0, y1, dens, mode, ops, o) {
+  const ax = cx + R * Math.cos(t0), az = cz + R * Math.sin(t0), bx = cx + R * Math.cos(t1), bz = cz + R * Math.sin(t1);
+  const L = Math.hypot(bx - ax, bz - az);
+  const sh = (ops || []).map(op => Object.assign({}, op, { u: op.u + L / 2 }));
+  const oo = Object.assign({}, o || {});
+  if (mode === 'open') oo.open = sh; else if (mode === 'keep') oo.keep = sh;
+  quad(c, m, [ax, y0, az], [bx - ax, 0, bz - az], [0, y1 - y0, 0], dens, oo);
+}
+function gable(c, m, axis, fixed, a0, a1, y0, y1, dens, f) {
+  const W = a1 - a0, H = y1 - y0, cnt = Math.round(W * H / 2 * dens);
+  const d = f * (axis === 0 ? -LIGHT[0] : -LIGHT[2]);
+  for (let i = 0; i < cnt; i++) {
+    const u = rnd(), k = rnd();                       // k 为 0..1 的高度分数
+    if (k > 1 - Math.abs(2 * u - 1)) continue;
+    const j = (rnd() - 0.5) * 0.08, y = y0 + k * H;
+    if (axis === 0) add(fixed + j, y, a0 + u * W, c, m, AMB + DIF * Math.max(0, d), rnd() < 0.5 ? 0 : 1);
+    else add(a0 + u * W, y, fixed + j, c, m, AMB + DIF * Math.max(0, d), rnd() < 0.5 ? 0 : 1);
+  }
+}
+function box(c, m, x0, x1, z0, z1, y0, y1, dens, roof) {
+  wallZ(c, m, x0, x1, z0, y0, y1, dens, null, { f: -1 }); wallZ(c, m, x0, x1, z1, y0, y1, dens, null, { f: 1 });
+  wallX(c, m, z0, z1, x0, y0, y1, dens, null, { f: 1 }); wallX(c, m, z0, z1, x1, y0, y1, dens, null, { f: -1 });
+  if (roof !== 0) slab(c, m, x0, x1, z0, z1, y1, dens * (roof === undefined ? 0.8 : roof), { sh: 0.9 });
+}
+/* 轮廓线：让远处的体块在稀疏点云里仍能读出形状 */
+function boxEdges(c, m, x0, x1, z0, z1, y0, y1, sp, th, sh) {
+  for (const y of [y0, y1]) {
+    line(c, m, [x0, y, z0], [x1, y, z0], sp, th, sh); line(c, m, [x0, y, z1], [x1, y, z1], sp, th, sh);
+    line(c, m, [x0, y, z0], [x0, y, z1], sp, th, sh); line(c, m, [x1, y, z0], [x1, y, z1], sp, th, sh);
+  }
+  for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) line(c, m, [x, y0, z], [x, y1, z], sp, th, sh);
+}
+
+/* ---------- 中殿 / 唱诗班 立面墙（拱廊 · 三层廊 · 高侧窗） ---------- */
+function elevWalls(c, s, x0, nb, bw) {
+  const x1 = x0 + nb * bw, zin = s * DIM.wallIn, zout = s * DIM.wallOut, zmid = s * DIM.naveHW;
+  const ops = [], gl = [], trif = [];
+  for (let i = 0; i < nb; i++) {
+    const uc = (i + 0.5) * bw;
+    ops.push(arch(uc, 0, bw - 1.3, DIM.hCap, (bw - 1.3) * 0.86));
+    trif.push(arch(uc - bw * 0.2, DIM.hTrif0, bw * 0.32, 2.6, bw * 0.27));
+    trif.push(arch(uc + bw * 0.2, DIM.hTrif0, bw * 0.32, 2.6, bw * 0.27));
+    const cl = arch(uc, DIM.hCler0, bw * 0.56, 3.5, 2.0); ops.push(cl); gl.push(cl);
+  }
+  const all = ops.concat(trif);
+  wallZ(c, M.stone, x0, x1, zin, 0, DIM.hVaultSpring, 15 * DS, all, { f: -s });
+  wallZ(c, M.stone, x0, x1, zout, 0, DIM.hWallTop, 12 * DS, all, { f: s });
+  wallZ(c, M.glass, x0, x1, zmid, 0, DIM.hVaultSpring, 13 * DS, null, { keep: gl, tint: -1, sh: 0.95 });
+  for (let i = 0; i < nb; i++) {
+    const uc = (i + 0.5) * bw;
+    line(c, M.stone, [x0 + uc, DIM.hCler0, zmid], [x0 + uc, DIM.hCler0 + 3.5, zmid], 0.09, 0.1, 0.85);
+    poly2(c, M.stone, archPts(bw * 0.56, 2.0, 10), (u, v) => [x0 + uc + u, DIM.hCler0 + 3.5 + v, zmid], 0.08, 0.1, 0.9);
+    poly2(c, M.stone, archPts(bw * 0.32, bw * 0.27, 6), (u, v) => [x0 + uc - bw * 0.2 + u, DIM.hTrif0 + 2.6 + v, zmid], 0.08, 0.1, 0.8);
+    poly2(c, M.stone, archPts(bw * 0.32, bw * 0.27, 6), (u, v) => [x0 + uc + bw * 0.2 + u, DIM.hTrif0 + 2.6 + v, zmid], 0.08, 0.1, 0.8);
+    poly2(c, M.stone, archPts(bw - 1.3, (bw - 1.3) * 0.86, 14), (u, v) => [x0 + uc + u, DIM.hCap + v, zin - s * 0.06], 0.07, 0.12, 1.0);
+  }
+  line(c, M.stone, [x0, 13.0, zin - s * 0.1], [x1, 13.0, zin - s * 0.1], 0.07, 0.12, 1.0);
+  line(c, M.stone, [x0, 17.6, zin - s * 0.1], [x1, 17.6, zin - s * 0.1], 0.07, 0.12, 1.0);
+  line(c, M.stone, [x0, DIM.hWallTop, zout], [x1, DIM.hWallTop, zout], 0.07, 0.14, 1.05);
+  for (let i = 0; i <= nb; i++) {
+    const xb = x0 + i * bw;
+    prism(c, M.stone, xb, zmid, 0.78, 0.78, 0, DIM.hCap, 16 * DS);
+    prism(c, M.stone, xb, zmid, 1.02, 1.02, 0, 0.7, 16 * DS);
+    prism(c, M.stone, xb, zmid, 0.8, 1.05, DIM.hCap - 0.55, DIM.hCap + 0.15, 16 * DS);
+    prism(c, M.stone, xb, zin - s * 0.05, 0.24, 0.24, DIM.hCap, DIM.hVaultSpring, 16 * DS);
+  }
+}
+
+/* ---------- 侧廊 ---------- */
+function aisle(s) {
+  const c = C.aisles; setExp(0, 0, s * 20);
+  const zin = s * DIM.aisleIn, zout = s * DIM.aisleOut, zmid = s * 12.5;
+  const hw = (DIM.aisleIn - DIM.wallOut) / 2, zc = s * (DIM.aisleIn + DIM.wallOut) / 2;
+  const sp = DIM.hAisleSpring, rise = DIM.hAisleApex - DIM.hAisleSpring;
+  const segs = [
+    { x0: DIM.xTowE, x1: -DIM.tranOut, n: BAY_N, bw: BAYW, off: DIM.xTowE },
+    { x0: DIM.tranOut, x1: DIM.xChoirE, n: CHOIR_N, bw: BAYC, off: DIM.xCrossE },
+  ];
+  for (const g of segs) {
+    const ops = [], gl = [];
+    for (let i = 0; i < g.n; i++) { const o = arch((i + 0.5) * g.bw, 3.2, Math.min(3.2, g.bw * 0.55), 6.4, 2.6); ops.push(o); gl.push(o); }
+    wallZ(c, M.stone, g.x0, g.x1, zout, 0, DIM.hAisleTop, 14 * DS, ops, { f: s });
+    wallZ(c, M.stone, g.x0, g.x1, zin, 0, DIM.hAisleSpring, 13 * DS, ops, { f: -s });
+    wallZ(c, M.glass, g.x0, g.x1, zmid, 0, DIM.hAisleTop, 13 * DS, null, { keep: gl, tint: -1, sh: 0.95 });
+    for (const o of gl) {
+      line(c, M.stone, [g.x0 + o.u, o.v, zmid], [g.x0 + o.u, o.v + o.h, zmid], 0.09, 0.1, 0.85);
+      poly2(c, M.stone, archPts(o.w, o.rise, 8), (u, v) => [g.x0 + o.u + u, o.v + o.h + v, zmid], 0.08, 0.1, 0.9);
+    }
+    vaultSurf(c, M.stone, g.x0, g.x1, hw, sp, rise, 12 * DS, zc, 0, { sh: 0.72 });
+    const b = [];
+    for (let i = 0; i <= g.n; i++) { const xb = g.off + i * g.bw; if (xb > g.x0 - 0.01 && xb < g.x1 + 0.01) b.push(xb); }
+    if (b[0] > g.x0 + 0.5) b.unshift(g.x0);
+    if (b[b.length - 1] < g.x1 - 0.5) b.push(g.x1);
+    for (const xb of b) vaultRib(c, M.stone, xb, -hw, xb, hw, hw, sp, rise, zc, 0, 0.12, 0.14, 0.9);
+    for (let i = 0; i < b.length - 1; i++) {
+      vaultRib(c, M.stone, b[i], -hw, b[i + 1], hw, hw, sp, rise, zc, 0, 0.12, 0.14, 0.88);
+      vaultRib(c, M.stone, b[i], hw, b[i + 1], -hw, hw, sp, rise, zc, 0, 0.12, 0.14, 0.88);
+    }
+    slab(c, M.marble, g.x0, g.x1, Math.min(s * DIM.wallOut, s * DIM.aisleIn), Math.max(s * DIM.wallOut, s * DIM.aisleIn), 0.06, 9 * DS);
+    quad(c, M.lead, [g.x0, 16.5, s * DIM.wallOut], [g.x1 - g.x0, 0, 0], [0, 13.6 - 16.5, s * (DIM.aisleOut - DIM.wallOut)], 7 * DS, { f: -s });
+    line(c, M.stone, [g.x0, DIM.hAisleTop, zout], [g.x1, DIM.hAisleTop, zout], 0.08, 0.14, 1.05);
+  }
+}
+
+/* ---------- 飞扶壁 ---------- */
+function flyer(c, xb, zP, zW, yIn0, yIn1, yOut0, yOut1, sh) {
+  const arc = t => [zP + (zW - zP) * t, yIn0 + (yIn1 - yIn0) * t - 1.5 * Math.sin(Math.PI * t)];
+  const top = t => [zP + (zW - zP) * t, yOut0 + (yOut1 - yOut0) * t];
+  for (const sx of [-0.36, 0.36]) {
+    const cnt = Math.round(7.5 * 5 * 9 * DS);
+    for (let i = 0; i < cnt; i++) {
+      const t = rnd(), a = arc(t), b = top(t), k = rnd();
+      add(xb + sx, a[1] + (b[1] - a[1]) * k, a[0] + (b[0] - a[0]) * k, c, M.stone, sh, 0);
+    }
+  }
+  for (let i = 0; i <= 22; i++) {
+    const t = i / 22, a = arc(t), b = top(t);
+    line(c, M.stone, [xb - 0.36, b[1], b[0]], [xb + 0.36, b[1], b[0]], 0.09, 0.1, 1.05);
+    line(c, M.stone, [xb - 0.36, a[1], a[0]], [xb + 0.36, a[1], a[0]], 0.09, 0.1, 0.8);
+  }
+}
+function buttressPier(c, xb, s, z0, z1, h, dens) {
+  const xa = xb - 0.55, xc = xb + 0.55, za = Math.min(s * z0, s * z1), zb = Math.max(s * z0, s * z1);
+  wallZ(c, M.stone, xa, xc, zb, 0, h, dens, null, { f: 1 });
+  wallZ(c, M.stone, xa, xc, za, 0, h, dens, null, { f: -1 });
+  wallX(c, M.stone, za, zb, xa, 0, h, dens, null, { f: 1 });
+  wallX(c, M.stone, za, zb, xc, 0, h, dens, null, { f: -1 });
+}
+function pinnacle(c, xb, z, h0, h1, hw) {
+  prism(c, M.stone, xb, z, hw * 1.3, hw * 1.3, h0 - 1.2, h0, 14 * DS, { sides: 4, rot: Math.PI / 4 });
+  prism(c, M.stone, xb, z, hw * 1.3, 0.02, h0, h1, 14 * DS, { sides: 4, rot: Math.PI / 4 });
+}
+function naveButtresses() {
+  const c = C.buttress;
+  for (const s of [-1, 1]) {
+    setExp(0, 0, s * 26);
+    const zP = DIM.aisleOut + 1.4, zW = DIM.wallOut;
+    const xs = [];
+    for (let i = 1; i < BAY_N; i++) xs.push(DIM.xTowE + i * BAYW);
+    for (let i = 1; i < CHOIR_N; i++) xs.push(DIM.xCrossE + i * BAYC);
+    for (const xb of xs) {
+      buttressPier(c, xb, s, DIM.aisleOut, zP, 23.5, 12 * DS);
+      flyer(c, xb, s * zP, s * zW, 19.0, 23.6, 21.6, 26.2, 0.95);
+      pinnacle(c, xb, s * (zP - 0.7), 23.5, 28.5, 0.75);
+    }
+  }
+}
+
+/* ---------- 西立面 / 西塔 ---------- */
+function westFront() {
+  const c = C.westfront; setExp(-22, 0, 0);
+  const xw = -74.3, xe = DIM.xTowE, z0 = -5.8, z1 = 5.8, W = 11.6;
+  const win = arch(W / 2, 12.5, 7.4, 11.5, 5.5), door = arch(W / 2, 0, 4.6, 6.5, 4.5);
+  wallX(c, M.stone, z0, z1, xw, 0, DIM.hWallTop, 13 * DS, [win, door], { f: 1 });
+  wallX(c, M.stone, z0, z1, xe, 0, DIM.hWallTop, 10 * DS, [win, door], { f: -1 });
+  const xm = (xw + xe) / 2;
+  wallX(c, M.glass, z0, z1, xm, 0, DIM.hWallTop, 14 * DS, null, { keep: [win], tint: -1, sh: 0.95 });
+  for (let k = 1; k < 7; k++) { const u = -3.7 + 7.4 * k / 7; line(c, M.stone, [xm, 12.5, u], [xm, 24.0, u], 0.09, 0.1, 0.9); }
+  for (const v of [4.5, 8.5]) line(c, M.stone, [xm, 12.5 + v, -3.7], [xm, 12.5 + v, 3.7], 0.09, 0.1, 0.9);
+  poly2(c, M.stone, archPts(7.4, 5.5, 16), (u, v) => [xm, 24.0 + v, u], 0.08, 0.1, 0.95);
+  wallX(c, M.timber, z0, z1, xw + 0.4, 0, 12, 12 * DS, null, { keep: [door], sh: 0.85 });
+  poly2(c, M.stone, archPts(4.6, 4.5, 12), (u, v) => [xw - 0.08, 6.5 + v, u], 0.08, 0.12, 1.05);
+  gable(c, M.stone, 0, xw, z0, z1, DIM.hWallTop, 39.5, 12 * DS, 1);
+  gable(c, M.stone, 0, xe, z0, z1, DIM.hWallTop, DIM.hRidge, 8 * DS, -1);
+  // 门楣小尖顶与雕像带
+  tri(c, M.stone, [xw - 0.15, 11.2, -2.8], [xw - 0.15, 11.2, 2.8], [xw - 0.15, 14.6, 0], 9 * DS, { f: 1 });
+  for (let k = 0; k < 9; k++) { const z = -4.4 + k * 1.1; for (let i = 0; i < 14; i++) add(xw - 0.2, 11.6 + rnd() * 1.2, z + (rnd() - 0.5) * 0.3, c, k % 3 === 1 ? M.gilt : M.stone, 1.0, 0); }
+}
+function tower(s) {
+  const c = C.towers; setExp(-14, 0, s * 16);
+  const x0 = DIM.xTowW, x1 = DIM.xTowE, za = Math.min(s * 5.8, s * 15.6), zb = Math.max(s * 5.8, s * 15.6), H = DIM.hTower;
+  const zc = (za + zb) / 2, xc = (x0 + x1) / 2;
+  const belfry = uc => [arch(uc - 1.9, 43, 2.2, 9, 2.6), arch(uc + 1.9, 43, 2.2, 9, 2.6)];
+  const lower = uc => [arch(uc, 13, 3.2, 8, 2.6)];
+  wallX(c, M.stone, za, zb, x0, 0, H, 11 * DS, lower(xc - x0).concat(belfry(xc - x0)), { f: 1 });
+  wallX(c, M.stone, za, zb, x1, 0, H, 9 * DS, belfry(zc - za), { f: -1 });
+  wallZ(c, M.stone, x0, x1, zb, 0, H, 11 * DS, lower(zc - za).concat(belfry(zc - za)), { f: 1 });
+  wallZ(c, M.stone, x0, x1, za, 0, H, 11 * DS, lower(zc - za).concat(belfry(zc - za)), { f: -1 });
+  wallX(c, M.glass, za, zb, xc, 0, H, 10 * DS, null, { keep: lower(xc - x0), tint: -1, sh: 0.95 });
+  wallX(c, M.lead, za, zb, xc, 0, H, 9 * DS, null, { keep: belfry(xc - x0), sh: 0.75 });
+  wallZ(c, M.lead, x0, x1, zc, 0, H, 9 * DS, null, { keep: belfry(zc - za), sh: 0.75 });
+  // 檐口、女儿墙、屋面
+  for (const [a, b] of [[[x0, H, za], [x1, H, za]], [[x1, H, za], [x1, H, zb]], [[x1, H, zb], [x0, H, zb]], [[x0, H, zb], [x0, H, za]]]) {
+    line(c, M.stone, a, b, 0.07, 0.16, 1.05); line(c, M.stone, [a[0], H + 1.4, a[2]], [b[0], H + 1.4, b[2]], 0.07, 0.16, 1.0);
+  }
+  slab(c, M.lead, x0, x1, za, zb, H, 6 * DS);
+  // 四角尖塔（西敏寺双塔的“尖塔”）
+  for (const [px, pz] of [[x0 + 0.9, za + 0.9], [x0 + 0.9, zb - 0.9], [x1 - 0.9, za + 0.9], [x1 - 0.9, zb - 0.9]]) {
+    prism(c, M.stone, px, pz, 1.15, 1.15, H - 4, H + 2.2, 14 * DS, { sides: 4, rot: Math.PI / 4 });
+    prism(c, M.stone, px, pz, 1.05, 0.02, H + 2.2, DIM.hTowerTop, 14 * DS, { sides: 4, rot: Math.PI / 4 });
+  }
+  for (const [px, pz] of [[xc, za + 0.5], [xc, zb - 0.5], [x0 + 0.5, zc], [x1 - 0.5, zc]]) {
+    prism(c, M.stone, px, pz, 0.7, 0.02, H + 1.4, H + 7.5, 12 * DS, { sides: 4, rot: Math.PI / 4 });
+  }
+}
+
+/* ---------- 交叉部与灯笼塔 ---------- */
+function crossing() {
+  const c = C.crossing; setExp(0, 0, 0);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    prism(c, M.stone, sx * 5.8, sz * 5.8, 1.5, 1.5, 0, 24, 14 * DS);
+    prism(c, M.stone, sx * 5.8, sz * 5.8, 1.9, 1.9, 0, 0.8, 14 * DS);
+  }
+  const op = arch(5.8, 18.5, 9.2, 0, 10.5);
+  for (const s of [-1, 1]) {
+    wallZ(c, M.stone, -5.8, 5.8, s * 5.8, 18.5, DIM.hWallTop, 9 * DS, [op], { f: s });
+    wallX(c, M.stone, -5.8, 5.8, s * 5.8, 18.5, DIM.hWallTop, 9 * DS, [op], { f: s });
+    poly2(c, M.stone, archPts(9.2, 10.5, 18), (u, v) => [u, 18.5 + v, s * 5.8], 0.08, 0.14, 1.05);
+    poly2(c, M.stone, archPts(9.2, 10.5, 18), (u, v) => [s * 5.8, 18.5 + v, u], 0.08, 0.14, 1.05);
+  }
+  slab(c, M.marble, -5.8, 5.8, -5.8, 5.8, 0.06, 9 * DS);
+  setExp(0, 34, 0);
+  const L = DIM.hLantern, hw = 6.4;
+  const lanc = uc => [arch(uc - 3.2, 33, 1.5, 6.2, 1.6), arch(uc, 33, 1.5, 6.2, 1.6), arch(uc + 3.2, 33, 1.5, 6.2, 1.6)];
+  for (const s of [-1, 1]) {
+    wallZ(c, M.stone, -hw, hw, s * hw, DIM.hWallTop, L, 12 * DS, lanc(hw), { f: s });
+    wallX(c, M.stone, -hw, hw, s * hw, DIM.hWallTop, L, 12 * DS, lanc(hw), { f: s });
+    tri(c, M.lead, [-hw, L, s * hw], [hw, L, s * hw], [0, DIM.hLanternTop, 0], 8 * DS, { up: true });
+    tri(c, M.lead, [s * hw, L, -hw], [s * hw, L, hw], [0, DIM.hLanternTop, 0], 8 * DS, { up: true });
+  }
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) prism(c, M.stone, sx * hw, sz * hw, 0.75, 0.02, L, DIM.hLanternTop + 2.5, 12 * DS, { sides: 4, rot: Math.PI / 4 });
+}
+
+/* ---------- 耳堂 ---------- */
+function transept(s) {
+  const c = s < 0 ? C.ntransept : C.stransept; setExp(0, 0, s * 22);
+  const zA = s * DIM.wallOut, zB = s * DIM.tranZ, zIn0 = s * DIM.tranIn;
+  const z0 = Math.min(zA, zB), z1 = Math.max(zA, zB);
+  const nb = 3, bl = (DIM.tranZ - DIM.wallOut) / nb;
+  for (const [xo, xi, f] of [[-DIM.tranOut, -DIM.tranIn, 1], [DIM.tranOut, DIM.tranIn, -1]]) {
+    const ops = [], gl = [];
+    for (let k = 0; k < nb; k++) {
+      const uc = (k + 0.5) * bl;
+      const o = k === 0 ? arch(uc, DIM.hCler0, 3.6, 3.5, 2.0) : arch(uc, 4.5, 4.4, 14.5, 4.0);
+      ops.push(o); gl.push(o);
+    }
+    wallX(c, M.stone, z0, z1, xo, 0, DIM.hWallTop, 12 * DS, ops, { f });
+    wallX(c, M.stone, z0, z1, xi, 0, DIM.hVaultSpring, 12 * DS, ops, { f: -f });
+    const xm = (xo + xi) / 2;
+    wallX(c, M.glass, z0, z1, xm, 0, DIM.hVaultSpring, 13 * DS, null, { keep: gl, tint: -1, sh: 0.95 });
+    for (const g of gl) {
+      line(c, M.stone, [xm, g.v, z0 + g.u], [xm, g.v + g.h, z0 + g.u], 0.09, 0.1, 0.85);
+      poly2(c, M.stone, archPts(g.w, g.rise, 10), (u, v) => [xm, g.v + g.h + v, z0 + g.u + u], 0.08, 0.1, 0.9);
+    }
+    line(c, M.stone, [xo, DIM.hWallTop, z0], [xo, DIM.hWallTop, z1], 0.08, 0.14, 1.05);
+  }
+  // 端立面
+  const ze = zB, zi = zB - s * 1.0, W = 2 * DIM.tranOut, doors = [], wins = [];
+  const ops = [];
+  if (s < 0) {
+    const d = [arch(W / 2, 0, 4.0, 5.5, 3.5), arch(W / 2 - 4.4, 0, 2.6, 4.5, 2.8), arch(W / 2 + 4.4, 0, 2.6, 4.5, 2.8)];
+    ops.push(...d, circ(W / 2, 21.5, 4.6)); doors.push(...d);
+  } else {
+    const d = arch(W / 2, 0, 3.4, 5.0, 3.2), w = arch(W / 2, 8.0, 6.6, 12.0, 4.5);
+    ops.push(d, w); doors.push(d); wins.push(w);
+  }
+  wallZ(c, M.stone, -DIM.tranOut, DIM.tranOut, ze, 0, DIM.hWallTop, 13 * DS, ops, { f: s });
+  wallZ(c, M.stone, -DIM.tranIn, DIM.tranIn, zi, 0, DIM.hVaultSpring, 12 * DS, ops, { f: -s });
+  gable(c, M.stone, 1, ze, -DIM.tranOut, DIM.tranOut, DIM.hWallTop, DIM.hRidge, 12 * DS, s);
+  wallZ(c, M.timber, -DIM.tranOut, DIM.tranOut, ze - s * 0.4, 0, 9, 12 * DS, null, { keep: doors, sh: 0.85 });
+  if (wins.length) wallZ(c, M.glass, -DIM.tranOut, DIM.tranOut, ze - s * 0.5, 0, DIM.hWallTop, 13 * DS, null, { keep: wins, tint: -1, sh: 0.95 });
+  for (const d of doors) poly2(c, M.stone, archPts(d.w, d.rise, 10), (u, v) => [-DIM.tranOut + d.u + u, d.h + v, ze + s * 0.08], 0.08, 0.12, 1.05);
+  for (const sx of [-1, 1]) {
+    prism(c, M.stone, sx * DIM.tranOut, ze, 1.25, 1.25, 0, 34, 12 * DS, { sides: 8 });
+    prism(c, M.stone, sx * DIM.tranOut, ze, 1.3, 0.02, 34, 40.5, 12 * DS, { sides: 8 });
+  }
+  // 拱顶
+  const hw = DIM.tranIn, sp = DIM.hVaultSpring, rise = DIM.hVaultApex - sp;
+  vaultSurf(c, M.stone, Math.min(zIn0, zB), Math.max(zIn0, zB), hw, sp, rise, 13 * DS, 0, 1, { sh: 0.8 });
+  const zb = [zIn0, zIn0 + s * bl, zIn0 + s * 2 * bl, zB];
+  for (const zz of zb) vaultRib(c, M.stone, zz, -hw, zz, hw, hw, sp, rise, 0, 1, 0.11, 0.14, 1.0);
+  for (let k = 0; k < 3; k++) {
+    const za = zb[k], zc2 = zb[k + 1], zm = (za + zc2) / 2;
+    vaultRib(c, M.stone, za, -hw, zc2, hw, hw, sp, rise, 0, 1, 0.11, 0.14, 0.98);
+    vaultRib(c, M.stone, za, hw, zc2, -hw, hw, sp, rise, 0, 1, 0.11, 0.14, 0.98);
+    vaultRib(c, M.stone, za, -hw, zm, 0, hw, sp, rise, 0, 1, 0.11, 0.14, 0.95);
+    vaultRib(c, M.stone, za, hw, zm, 0, hw, sp, rise, 0, 1, 0.11, 0.14, 0.95);
+    vaultRib(c, M.stone, zc2, -hw, zm, 0, hw, sp, rise, 0, 1, 0.11, 0.14, 0.95);
+    vaultRib(c, M.stone, zc2, hw, zm, 0, hw, sp, rise, 0, 1, 0.11, 0.14, 0.95);
+  }
+  line(c, M.stone, [0, sp + rise, Math.min(zIn0, zB)], [0, sp + rise, Math.max(zIn0, zB)], 0.11, 0.12, 1.05);
+  slab(c, M.marble, -DIM.tranIn, DIM.tranIn, Math.min(zIn0, zB), Math.max(zIn0, zB), 0.06, 9 * DS);
+}
+/* ---------- 玫瑰窗 ---------- */
+function rose(cx, cy, z, r, s) {
+  const c = C.rose; setExp(0, 0, s * 30);
+  const zg = z + s * 0.02, zt = z + s * 0.14;
+  const cnt = Math.round(Math.PI * r * r * 46 * DS);          // 玻璃为主：约 25 点/㎡
+  for (let i = 0; i < cnt; i++) {
+    const a = rnd() * 6.283185307, rr = Math.sqrt(rnd()) * r;
+    const ti = ((Math.floor(a / (Math.PI / 8)) + Math.floor(rr / (r / 4))) % 6 + 6) % 6;
+    add(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, zg, c, M.glass, 0.95, ti);
+  }
+  const T = { sz: 0.5 };                                       // 窗花用半尺寸点，细到不遮玻璃
+  ring(c, M.stone, cx, cy, zt, r * 0.99, 0, 0.16, 0.12, 1.0, T);
+  ring(c, M.stone, cx, cy, zt, r * 0.62, 0, 0.2, 0.1, 0.95, T);
+  ring(c, M.stone, cx, cy, zt, r * 0.3, 0, 0.2, 0.1, 1.0, T);
+  for (let k = 0; k < 8; k++) {
+    const a = k * Math.PI / 4, ca = Math.cos(a), sa = Math.sin(a);
+    line(c, M.stone, [cx + ca * r * 0.3, cy + sa * r * 0.3, zt], [cx + ca * r * 0.99, cy + sa * r * 0.99, zt], 0.22, 0.1, 1.0, T);
+    const a2 = a + Math.PI / 8;
+    ring(c, M.stone, cx + Math.cos(a2) * r * 0.8, cy + Math.sin(a2) * r * 0.8, zt, r * 0.13, 0, 0.22, 0.09, 0.95, T);
+  }
+}
+
+/* ---------- 唱诗班与圣所 ---------- */
+function choir() {
+  const c = C.choir; setExp(14, 0, 0);
+  const x0 = DIM.xCrossE, x1 = DIM.xChoirE;
+  elevWalls(c, -1, x0, CHOIR_N, BAYC); elevWalls(c, 1, x0, CHOIR_N, BAYC);
+  ribVault(c, x0, x1, CHOIR_N, BAYC, DIM.wallIn, DIM.hVaultSpring, DIM.hVaultApex - DIM.hVaultSpring, 0, 0);
+  slab(c, M.marble, x0, x1, -DIM.wallIn, DIM.wallIn, 0.06, 9 * DS);
+  for (let i = 0; i < 900; i++) {                     // Cosmati 铺地
+    const x = 29 + rnd() * 7, z = (rnd() * 2 - 1) * 3.5, d = Math.max(Math.abs(x - 32.5), Math.abs(z));
+    add(x, 0.09, z, c, M.marble, 0.92, Math.floor(d / 0.55) % 4);
+  }
+  for (const s of [-1, 1]) {                          // 唱诗班席（橡木）
+    const za = Math.min(s * 2.6, s * 4.6), zb = Math.max(s * 2.6, s * 4.6);
+    wallZ(c, M.timber, 8, 24, za, 0, 3.2, 12 * DS, null, { sh: 0.9 });
+    wallZ(c, M.timber, 8, 24, zb, 0, 3.2, 12 * DS, null, { sh: 0.9 });
+    wallX(c, M.timber, za, zb, 8, 0, 3.2, 12 * DS, null, { sh: 0.85 });
+    wallX(c, M.timber, za, zb, 24, 0, 3.2, 12 * DS, null, { sh: 0.85 });
+    slab(c, M.timber, 8, 24, za, zb, 3.2, 10 * DS, { sh: 0.9 });
+    wallZ(c, M.timber, 8, 24, s * 4.6, 3.2, 4.8, 10 * DS, null, { sh: 0.8 });
+  }
+  const sx = 37.0, op = arch(0, 0, 3.2, 4.0, 2.6);     // 高祭坛屏风
+  wallX(c, M.stone, -4.6, 4.6, sx, 0, 8.5, 12 * DS, [op], { f: 1 });
+  wallX(c, M.stone, -4.6, 4.6, sx + 0.6, 0, 8.5, 12 * DS, [op], { f: -1 });
+  wallX(c, M.gilt, -4.6, 4.6, sx + 0.3, 8.5, 10.2, 14 * DS, null, { sh: 1.05 });
+  for (let k = 0; k < 7; k++) prism(c, M.gilt, sx + 0.3, -4.2 + k * 1.4, 0.3, 0.02, 10.2, 11.6, 12 * DS, { sides: 4, rot: Math.PI / 4 });
+  slab(c, M.marble, 33.6, 35.2, -2.2, 2.2, 1.1, 10 * DS);
+  wallZ(c, M.marble, 33.6, 35.2, -2.2, 0, 1.1, 10 * DS, null); wallZ(c, M.marble, 33.6, 35.2, 2.2, 0, 1.1, 10 * DS, null);
+  prism(c, M.timber, 30.5, 0, 0.5, 0.5, 0, 1.0, 10 * DS, { sides: 4, rot: Math.PI / 4 });   // 加冕椅
+  prism(c, M.gilt, 30.5, 0, 0.5, 0.5, 1.0, 1.9, 10 * DS, { sides: 4, rot: Math.PI / 4 });
+  wallZ(c, M.gilt, 7, 15, -4.3, 9, 20, 9 * DS, null, { sh: 0.95 });                           // 管风琴（北侧高台）
+  wallZ(c, M.timber, 7, 15, -4.0, 9, 20, 8 * DS, null, { sh: 0.8 });
+}
+
+/* ---------- 后殿 · 回廊 · 放射礼拜堂 ---------- */
+function chapel(c, b0, ap, b1, hw, hr, dens) {
+  dens = dens || 12 * DS;
+  const mid = [(b0[0] + b1[0]) / 2, (b0[1] + b1[1]) / 2];
+  for (const [a, b] of [[b0, ap], [ap, b1]]) {
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = b[0] - a[0], dz = b[1] - a[1];
+    const op = arch(L / 2, 2.2, Math.min(2.6, L - 1.2), 5.0, 2.0);
+    const nx = -dz, nz = dx, out = (nx * (a[0] - mid[0]) + nz * (a[1] - mid[1])) > 0 ? 1 : -1;
+    wallSeg(c, M.stone, a[0], a[1], b[0], b[1], 0, hw, dens, [op], { f: out });
+    wallSeg(c, M.glass, a[0], a[1], b[0], b[1], 0, hw, dens * 0.9, null, { keep: [op], tint: -1, sh: 0.95 });
+    poly2(c, M.stone, archPts(op.w, op.rise, 8), (u, v) => { const t = (op.u + u) / L; return [a[0] + dx * t, op.v + op.h + v, a[1] + dz * t]; }, 0.08, 0.1, 0.9);
+  }
+  const top = [mid[0] + (mid[0] - ap[0]) * 0.15, hr, mid[1] + (mid[1] - ap[1]) * 0.15];
+  tri(c, M.lead, [b0[0], hw, b0[1]], [ap[0], hw, ap[1]], top, dens * 0.6, { up: true });
+  tri(c, M.lead, [ap[0], hw, ap[1]], [b1[0], hw, b1[1]], top, dens * 0.6, { up: true });
+  tri(c, M.lead, [b1[0], hw, b1[1]], [b0[0], hw, b0[1]], top, dens * 0.5, { up: true });
+}
+function apse() {
+  const c = C.apse; setExp(26, 0, 0);
+  const cx = DIM.xChoirE, R1 = DIM.naveHW, Rin = DIM.wallIn, Rout = DIM.wallOut, RA = DIM.apseR, RAin = DIM.aisleIn;
+  const segs = 5, dth = Math.PI / segs, sinH = Math.sin(dth / 2);
+  const hwA = (RAin - Rout) / 2, rcA = (RAin + Rout) / 2, sp = DIM.hAisleSpring, rise = DIM.hAisleApex - sp, pA = vaultProf(hwA, rise);
+  for (let k = 0; k < segs; k++) {
+    const t0 = -Math.PI / 2 + k * dth, t1 = t0 + dth, tm = (t0 + t1) / 2;
+    const Li = 2 * Rin * sinH, Lo = 2 * Rout * sinH, Lm = 2 * R1 * sinH, La = 2 * RA * sinH, Lain = 2 * RAin * sinH;
+    const ar = L => arch(0, 0, Math.min(2.5, L - 1.2), DIM.hCap, 2.2);
+    const cl = L => arch(0, DIM.hCler0, Math.min(2.0, L - 1.5), 3.5, 1.6);
+    ringSeg(c, M.stone, cx, 0, Rin, t0, t1, 0, DIM.hVaultSpring, 14 * DS, 'open', [ar(Li), cl(Li)], { f: 1 });
+    ringSeg(c, M.stone, cx, 0, Rout, t0, t1, 0, DIM.hWallTop, 12 * DS, 'open', [ar(Lo), cl(Lo)], { f: -1 });
+    ringSeg(c, M.glass, cx, 0, R1, t0, t1, 0, DIM.hVaultSpring, 13 * DS, 'keep', [cl(Lm)], { tint: -1, sh: 0.95 });
+    const amb = k === 2 ? arch(0, 0, 4.2, 8.0, 3.5) : arch(0, 3.2, 4.0, 6.4, 2.6);
+    ringSeg(c, M.stone, cx, 0, RA, t0, t1, 0, DIM.hAisleTop, 13 * DS, 'open', [amb], { f: -1 });
+    ringSeg(c, M.stone, cx, 0, RAin, t0, t1, 0, DIM.hAisleSpring, 12 * DS, 'open', [amb], { f: 1 });
+    if (k !== 2) ringSeg(c, M.glass, cx, 0, (RA + RAin) / 2, t0, t1, 0, DIM.hAisleTop, 13 * DS, 'keep', [arch(0, 3.2, 4.0, 6.4, 2.6)], { tint: -1, sh: 0.95 });
+    // 回廊拱顶与屋面
+    const cnt = Math.round(rcA * dth * 8 * 10 * DS);
+    for (let i = 0; i < cnt; i++) {
+      const t = t0 + rnd() * dth, ph = pA.phi * rnd(), sgn = rnd() < 0.5 ? -1 : 1;
+      const rr = rcA + sgn * (-pA.cx + pA.r * Math.cos(ph));
+      add(cx + rr * Math.cos(t), sp + pA.r * Math.sin(ph), rr * Math.sin(t), c, M.stone, 0.7, 0);
+    }
+    quad(c, M.lead, [cx + Rout * Math.cos(t0), 16.5, Rout * Math.sin(t0)],
+      [Rout * (Math.cos(t1) - Math.cos(t0)), 0, Rout * (Math.sin(t1) - Math.sin(t0))],
+      [(RA - Rout) * Math.cos(tm), -2.9, (RA - Rout) * Math.sin(tm)], 7 * DS, { f: 1 });
+    // 墩柱
+    prism(c, M.stone, cx + R1 * Math.cos(t0), R1 * Math.sin(t0), 0.7, 0.7, 0, DIM.hCap, 14 * DS);
+    if (k !== 2) {
+      const ha = 13 * Math.PI / 180;
+      chapel(c, [cx + RA * Math.cos(tm - ha), RA * Math.sin(tm - ha)], [cx + (RA + 4.2) * Math.cos(tm), (RA + 4.2) * Math.sin(tm)],
+        [cx + RA * Math.cos(tm + ha), RA * Math.sin(tm + ha)], 11.5, 14.0);
+    }
+  }
+  prism(c, M.stone, cx + R1 * Math.cos(Math.PI / 2), R1 * Math.sin(Math.PI / 2), 0.7, 0.7, 0, DIM.hCap, 14 * DS);
+  // 半穹顶
+  const p = vaultProf(DIM.wallIn, DIM.hVaultApex - DIM.hVaultSpring), spV = DIM.hVaultSpring;
+  for (let i = 0; i < 2600 * DS; i++) {
+    const t = -Math.PI / 2 + rnd() * Math.PI, ph = p.phi * rnd(), rho = -p.cx + p.r * Math.cos(ph);
+    if (rnd() * DIM.wallIn > rho) continue;
+    add(cx + rho * Math.cos(t), spV + p.r * Math.sin(ph), rho * Math.sin(t), c, M.stone, 0.78, 0);
+  }
+  for (let k = 0; k <= segs * 2; k++) {
+    const t = -Math.PI / 2 + k * dth / 2, cnt = 70;
+    for (let i = 0; i < cnt; i++) {
+      const ph = p.phi * rnd(), rho = -p.cx + p.r * Math.cos(ph) - rnd() * 0.14;
+      add(cx + rho * Math.cos(t), spV + p.r * Math.sin(ph) - 0.05, rho * Math.sin(t), c, M.stone, 1.0, 0);
+    }
+  }
+  slab(c, M.marble, cx, cx + RA, -RA, RA, 0.06, 8 * DS, { keep: [circ(0, RA, RA)] });
+}
+
+/* ---------- 亨利七世礼拜堂 ---------- */
+function fanVault(c, x0, x1, hw, yTop, yDrop, dens) {
+  const xc = (x0 + x1) / 2, hl = (x1 - x0) / 2;
+  const cnt = Math.round((x1 - x0) * 2 * hw * dens);
+  for (let i = 0; i < cnt; i++) {
+    const x = x0 + rnd() * (x1 - x0), z = (rnd() * 2 - 1) * hw, d = Math.hypot(x - xc, z);
+    add(x, d < hl ? yTop - yDrop * (d / hl) * (d / hl) : yTop - yDrop, z, c, M.stone, 0.8, 0);
+  }
+  for (const rr of [0.5, 1.0, 1.5, 2.0, 2.45]) {
+    if (rr > hl) continue;
+    const n = Math.round(2 * Math.PI * rr * 10 * DS);
+    for (let i = 0; i < n; i++) {
+      const a = rnd() * 6.283185307, x = xc + Math.cos(a) * rr, z = Math.sin(a) * rr;
+      if (Math.abs(z) > hw || x < x0 || x > x1) continue;
+      add(x, yTop - yDrop * (rr / hl) * (rr / hl) - 0.06, z, c, M.stone, 1.05, 0);
+    }
+  }
+  for (let k = 0; k < 16; k++) {
+    const a = k * Math.PI / 8, ca = Math.cos(a), sa = Math.sin(a);
+    const tmax = Math.min(hl / Math.max(1e-6, Math.abs(ca)), hw / Math.max(1e-6, Math.abs(sa)));
+    const n = Math.max(2, Math.round(tmax / 0.09));
+    for (let i = 0; i < n; i++) {
+      const t = rnd() * tmax, d = t;
+      add(xc + ca * t, yTop - yDrop * (d / hl) * (d / hl) - 0.07, sa * t, c, M.stone, 1.0, 0);
+    }
+  }
+  prism(c, M.stone, x0, 0, 0.45, 0.02, yTop - yDrop - 1.6, yTop - yDrop, 10 * DS, { sides: 8 });
+  prism(c, M.stone, x1, 0, 0.45, 0.02, yTop - yDrop - 1.6, yTop - yDrop, 10 * DS, { sides: 8 });
+}
+function ladyChapel() {
+  const c = C.ladychapel; setExp(38, 0, 0);
+  const x0 = DIM.xLCW, x1 = DIM.xLCApse, nb = 4, bw = (x1 - x0) / nb;
+  const HW = 4.6, Win = 4.2, Wout = 5.2, Aout = 10.5, Ain = 9.9, hN = 17.0, hA = 11.0;
+  for (const s of [-1, 1]) {
+    const ops = [], gl = [], aops = [], agl = [];
+    for (let i = 0; i < nb; i++) {
+      const uc = (i + 0.5) * bw;
+      ops.push(arch(uc, 0, bw - 1.1, 6.5, 3.0));
+      const o = arch(uc, 11.0, 2.6, 3.0, 1.8); ops.push(o); gl.push(o);
+      const a = arch(uc, 2.5, 3.0, 5.5, 2.2); aops.push(a); agl.push(a);
+    }
+    wallZ(c, M.stone, x0, x1, s * Win, 0, 16, 14 * DS, ops, { f: -s });
+    wallZ(c, M.stone, x0, x1, s * Wout, 0, hN, 12 * DS, ops, { f: s });
+    wallZ(c, M.glass, x0, x1, s * HW, 0, 16, 13 * DS, null, { keep: gl, tint: -1, sh: 0.95 });
+    for (let i = 0; i <= nb; i++) {
+      const xb = x0 + i * bw;
+      prism(c, M.stone, xb, s * HW, 0.5, 0.5, 0, 6.5, 14 * DS);
+      prism(c, M.stone, xb, s * Win - s * 0.05, 0.18, 0.18, 6.5, 11.5, 14 * DS);
+      prism(c, M.stone, xb, s * (Aout + 0.4), 0.85, 0.85, 0, 14.5, 12 * DS, { sides: 8 });
+      prism(c, M.stone, xb, s * (Aout + 0.4), 0.9, 0.02, 14.5, 18.0, 12 * DS, { sides: 8 });
+      if (i > 0 && i < nb) flyer(c, xb, s * (Aout + 0.4), s * Wout, 11.0, 14.2, 12.6, 15.6, 0.95);
+    }
+    wallZ(c, M.stone, x0, x1, s * Aout, 0, hA, 12 * DS, aops, { f: s });
+    wallZ(c, M.stone, x0, x1, s * Ain, 0, hA, 10 * DS, aops, { f: -s });
+    wallZ(c, M.glass, x0, x1, s * (Ain + Aout) / 2, 0, hA, 13 * DS, null, { keep: agl, tint: -1, sh: 0.95 });
+    for (let i = 0; i < nb; i++) {                     // 凸窗（石灯笼）
+      const xc = x0 + (i + 0.5) * bw, hwb = bw * 0.34;
+      const zb = Math.min(s * Aout, s * (Aout + 1.3)), zt = Math.max(s * Aout, s * (Aout + 1.3));
+      const bo = arch(0, 2.5, 2.4, 5.0, 2.0);
+      wallZ(c, M.stone, xc - hwb, xc + hwb, zt, 2.0, 9.0, 12 * DS, [bo], { f: s });
+      wallZ(c, M.glass, xc - hwb, xc + hwb, (zb + zt) / 2, 2.0, 9.0, 12 * DS, null, { keep: [bo], tint: -1, sh: 0.95 });
+      wallX(c, M.stone, zb, zt, xc - hwb, 2.0, 9.0, 12 * DS, null, { f: 1 });
+      wallX(c, M.stone, zb, zt, xc + hwb, 2.0, 9.0, 12 * DS, null, { f: -1 });
+      const apex = [xc, 10.8, zt + (s > 0 ? 0.2 : -0.2)];
+      tri(c, M.stone, [xc - hwb, 9.0, zb], [xc + hwb, 9.0, zb], apex, 10 * DS, { up: true });
+      tri(c, M.stone, [xc - hwb, 9.0, zt], [xc - hwb, 9.0, zb], apex, 10 * DS, { up: true });
+      tri(c, M.stone, [xc + hwb, 9.0, zb], [xc + hwb, 9.0, zt], apex, 10 * DS, { up: true });
+    }
+    quad(c, M.lead, [x0, 13.0, s * Wout], [x1 - x0, 0, 0], [0, -2.0, s * (Aout - Wout)], 7 * DS, { f: -s });
+    slab(c, M.marble, x0, x1, Math.min(s * Wout, s * Ain), Math.max(s * Wout, s * Ain), 0.06, 8 * DS);
+    // 西端封口
+    wallX(c, M.stone, Math.min(s * HW, s * Aout), Math.max(s * HW, s * Aout), x0, 0, hA, 10 * DS, null, { f: 1 });
+  }
+  wallX(c, M.stone, -HW, HW, x0, 13.5, hN, 10 * DS, null, { f: 1 });
+  slab(c, M.marble, x0, x1, -Win, Win, 0.06, 9 * DS);
+  for (let i = 0; i < nb; i++) fanVault(c, x0 + i * bw, x0 + (i + 1) * bw, Win, 16.5, 3.0, 13 * DS);
+  // 东端五边后殿
+  const cx = x1, segs = 5, dth = Math.PI / segs, sinH = Math.sin(dth / 2);
+  for (let k = 0; k < segs; k++) {
+    const t0 = -Math.PI / 2 + k * dth, t1 = t0 + dth, tm = (t0 + t1) / 2;
+    const Li = 2 * Win * sinH, Lo = 2 * Wout * sinH, Lm = 2 * HW * sinH, La = 2 * Aout * sinH;
+    const ar = L => arch(0, 0, Math.min(2.4, L - 1.0), 6.5, 2.6);
+    const cl = L => arch(0, 11.0, Math.min(2.2, L - 1.2), 3.0, 1.6);
+    ringSeg(c, M.stone, cx, 0, Win, t0, t1, 0, 16, 14 * DS, 'open', [ar(Li), cl(Li)], { f: 1 });
+    ringSeg(c, M.stone, cx, 0, Wout, t0, t1, 0, hN, 12 * DS, 'open', [ar(Lo), cl(Lo)], { f: -1 });
+    ringSeg(c, M.glass, cx, 0, HW, t0, t1, 0, 16, 13 * DS, 'keep', [cl(Lm)], { tint: -1, sh: 0.95 });
+    const wo = arch(0, 2.5, 3.2, 5.5, 2.2);
+    ringSeg(c, M.stone, cx, 0, Aout, t0, t1, 0, hA, 12 * DS, 'open', [wo], { f: -1 });
+    ringSeg(c, M.stone, cx, 0, Ain, t0, t1, 0, hA, 10 * DS, 'open', [wo], { f: 1 });
+    ringSeg(c, M.glass, cx, 0, (Ain + Aout) / 2, t0, t1, 0, hA, 13 * DS, 'keep', [wo], { tint: -1, sh: 0.95 });
+    const ha = 13 * Math.PI / 180;
+    chapel(c, [cx + Aout * Math.cos(tm - ha), Aout * Math.sin(tm - ha)], [cx + (Aout + 2.5) * Math.cos(tm), (Aout + 2.5) * Math.sin(tm)],
+      [cx + Aout * Math.cos(tm + ha), Aout * Math.sin(tm + ha)], 10.0, 12.5, 11 * DS);
+    if (k > 0) {
+      prism(c, M.stone, cx + (Aout + 0.4) * Math.cos(t0), (Aout + 0.4) * Math.sin(t0), 0.85, 0.85, 0, 14.5, 12 * DS, { sides: 8 });
+      prism(c, M.stone, cx + (Aout + 0.4) * Math.cos(t0), (Aout + 0.4) * Math.sin(t0), 0.9, 0.02, 14.5, 18.5, 12 * DS, { sides: 8 });
+    }
+    // 后殿拱顶
+    const p = vaultProf(Win, 5.0);
+    for (let i = 0; i < 420 * DS; i++) {
+      const t = t0 + rnd() * dth, ph = p.phi * rnd(), rho = -p.cx + p.r * Math.cos(ph);
+      if (rnd() * Win > rho) continue;
+      add(cx + rho * Math.cos(t), 11.5 + p.r * Math.sin(ph), rho * Math.sin(t), c, M.stone, 0.8, 0);
+    }
+  }
+  prism(c, M.stone, cx, Aout + 0.4, 0.85, 0.85, 0, 14.5, 12 * DS, { sides: 8 });
+  prism(c, M.stone, cx, Aout + 0.4, 0.9, 0.02, 14.5, 18.5, 12 * DS, { sides: 8 });
+  slab(c, M.marble, cx, cx + Aout, -Aout, Aout, 0.06, 8 * DS, { keep: [circ(0, Aout, Aout)] });
+  prism(c, M.gilt, 66, 0, 1.3, 1.3, 0, 1.4, 10 * DS, { sides: 4, rot: Math.PI / 4 });   // 亨利七世墓
+}
+
+/* ---------- 议事厅 ---------- */
+function chapterHouse() {
+  const c = C.chapterhouse; setExp(16, 0, 34);
+  const cx = 17.5, cz = 37, R = 9, hw = 16.0, hr = 26.0;
+  for (let k = 0; k < 8; k++) {
+    const t0 = Math.PI / 8 + k * Math.PI / 4, t1 = t0 + Math.PI / 4, L = 2 * R * Math.sin(Math.PI / 8);
+    const op = arch(0, 3.0, 4.2, 8.5, 2.8);
+    ringSeg(c, M.stone, cx, cz, R, t0, t1, 0, hw, 13 * DS, 'open', [op], { f: -1 });
+    ringSeg(c, M.stone, cx, cz, R - 0.8, t0, t1, 0, hw, 12 * DS, 'open', [op], { f: 1 });
+    ringSeg(c, M.glass, cx, cz, R - 0.4, t0, t1, 0, hw, 13 * DS, 'keep', [op], { tint: -1, sh: 0.95 });
+    const ax = cx + (R - 0.4) * Math.cos(t0), az = cz + (R - 0.4) * Math.sin(t0), bx = cx + (R - 0.4) * Math.cos(t1), bz = cz + (R - 0.4) * Math.sin(t1);
+    const dx = bx - ax, dz = bz - az;
+    line(c, M.stone, [ax + dx * 0.5, 3.0, az + dz * 0.5], [ax + dx * 0.5, 11.5, az + dz * 0.5], 0.09, 0.1, 0.85);
+    poly2(c, M.stone, archPts(4.2, 2.8, 10), (u, v) => { const t = (L / 2 + u) / L; return [ax + dx * t, 11.5 + v, az + dz * t]; }, 0.08, 0.1, 0.9);
+    prism(c, M.stone, cx + R * Math.cos(t0), cz + R * Math.sin(t0), 0.75, 0.75, 0, hw + 1.5, 12 * DS, { sides: 8 });
+    prism(c, M.stone, cx + R * Math.cos(t0), cz + R * Math.sin(t0), 0.8, 0.02, hw + 1.5, hw + 6, 12 * DS, { sides: 8 });
+    tri(c, M.lead, [cx + R * Math.cos(t0), hw, cz + R * Math.sin(t0)], [cx + R * Math.cos(t1), hw, cz + R * Math.sin(t1)], [cx, hr, cz], 8 * DS, { up: true });
+    line(c, M.stone, [cx, 15.5, cz], [cx + 8.2 * Math.cos(t0), 15.8, cz + 8.2 * Math.sin(t0)], 0.1, 0.12, 1.0);
+  }
+  prism(c, M.stone, cx, cz, 0.55, 0.55, 0, 15.5, 12 * DS);
+  slab(c, M.marble, cx - R, cx + R, cz - R, cz + R, 0.06, 7 * DS, { keep: [circ(R, R, R - 0.8)] });
+  // 门廊
+  wallZ(c, M.stone, -7.5, 8.6, 34.5, 0, 8, 10 * DS, null, { f: -1 });
+  wallZ(c, M.stone, -7.5, 8.6, 39.5, 0, 8, 10 * DS, null, { f: 1 });
+  quad(c, M.lead, [-7.5, 8, 34.5], [16.1, 0, 0], [0, 3, 2.5], 7 * DS, { f: -1 });
+  quad(c, M.lead, [-7.5, 8, 39.5], [16.1, 0, 0], [0, 3, -2.5], 7 * DS, { f: 1 });
+}
+
+/* ---------- 修道院回廊 ---------- */
+function cloister() {
+  const c = C.cloister; setExp(-6, 0, 30);
+  const X0 = -39.5, X1 = -7.5, Z0 = DIM.aisleOut, Z1 = 45, gx0 = -35.5, gx1 = -11.5, gz0 = 17, gz1 = 41;
+  const hW = 7.5, hG = 5.4;
+  wallX(c, M.stone, Z0, Z1, X0, 0, hW, 10 * DS, null, { f: 1 });
+  wallZ(c, M.stone, X0, X1, Z1, 0, hW, 10 * DS, null, { f: 1 });
+  quad(c, M.lead, [X0, hW, Z0], [X1 - X0, 0, 0], [0, hG - hW, gz0 - Z0], 7 * DS, { f: 1 });
+  quad(c, M.lead, [X0, hW, Z1], [X1 - X0, 0, 0], [0, hG - hW, gz1 - Z1], 7 * DS, { f: -1 });
+  quad(c, M.lead, [X0, hW, gz0], [0, hG - hW, 0], [gx0 - X0, 0, gz1 - gz0], 7 * DS, { f: 1 });
+  quad(c, M.lead, [X1, hW, gz0], [0, hG - hW, 0], [gx1 - X1, 0, gz1 - gz0], 7 * DS, { f: -1 });
+  // 庭院拱廊
+  const na = 6, blx = (gx1 - gx0) / na, blz = (gz1 - gz0) / na;
+  const opsX = [], opsZ = [];
+  for (let i = 0; i < na; i++) {
+    opsX.push(arch((i + 0.5) * blx, 1.2, blx - 0.8, 2.2, 1.6));
+    opsZ.push(arch((i + 0.5) * blz, 1.2, blz - 0.8, 2.2, 1.6));
+  }
+  wallZ(c, M.stone, gx0, gx1, gz0, 0, hG, 12 * DS, opsX, { f: 1 });
+  wallZ(c, M.stone, gx0, gx1, gz1, 0, hG, 12 * DS, opsX, { f: -1 });
+  wallX(c, M.stone, gz0, gz1, gx0, 0, hG, 12 * DS, opsZ, { f: -1 });
+  wallX(c, M.stone, gz0, gz1, gx1, 0, hG, 12 * DS, opsZ, { f: 1 });
+  for (const o of opsX) { poly2(c, M.stone, archPts(o.w, o.rise, 8), (u, v) => [gx0 + o.u + u, 3.4 + v, gz0], 0.08, 0.1, 0.95); poly2(c, M.stone, archPts(o.w, o.rise, 8), (u, v) => [gx0 + o.u + u, 3.4 + v, gz1], 0.08, 0.1, 0.95); }
+  for (const o of opsZ) { poly2(c, M.stone, archPts(o.w, o.rise, 8), (u, v) => [gx0, 3.4 + v, gz0 + o.u + u], 0.08, 0.1, 0.95); poly2(c, M.stone, archPts(o.w, o.rise, 8), (u, v) => [gx1, 3.4 + v, gz0 + o.u + u], 0.08, 0.1, 0.95); }
+  slab(c, M.grass, gx0, gx1, gz0, gz1, 0.08, 5 * DS);
+  prism(c, M.stone, (gx0 + gx1) / 2, (gz0 + gz1) / 2, 1.2, 1.2, 0, 0.9, 10 * DS, { sides: 8 });
+}
+
+/* ---------- 屋顶 ---------- */
+function roofs() {
+  const c = C.roof; setExp(0, 44, 0);
+  const E = DIM.hWallTop, R = DIM.hRidge, hw = DIM.wallOut + 0.25;
+  for (const [xa, xb] of [[DIM.xTowE, -6.4], [6.4, DIM.xChoirE]]) {
+    for (const s of [-1, 1]) quad(c, M.lead, [xa, E, s * hw], [xb - xa, 0, 0], [0, R - E, -s * hw], 7 * DS, { f: s });
+    line(c, M.lead, [xa, R + 0.1, 0], [xb, R + 0.1, 0], 0.1, 0.16, 1.1);
+  }
+  for (const [za, zb] of [[-DIM.tranZ, -6.4], [6.4, DIM.tranZ]]) {
+    const hx = DIM.tranOut + 0.25;
+    for (const s of [-1, 1]) quad(c, M.lead, [s * hx, E, za], [0, R - E, 0], [0, 0, zb - za], 7 * DS, { f: s });
+    line(c, M.lead, [0, R + 0.1, za], [0, R + 0.1, zb], 0.1, 0.16, 1.1);
+  }
+  const cx = DIM.xChoirE;
+  for (let k = 0; k < 5; k++) {
+    const t0 = -Math.PI / 2 + k * Math.PI / 5, t1 = t0 + Math.PI / 5;
+    tri(c, M.lead, [cx + hw * Math.cos(t0), E, hw * Math.sin(t0)], [cx + hw * Math.cos(t1), E, hw * Math.sin(t1)], [cx, R, 0], 7 * DS, { up: true });
+  }
+  // 亨利七世礼拜堂
+  const lx0 = DIM.xLCW, lx1 = DIM.xLCApse, lE = 17.2, lR = 22.5, lhw = 5.4;
+  for (const s of [-1, 1]) quad(c, M.lead, [lx0, lE, s * lhw], [lx1 - lx0, 0, 0], [0, lR - lE, -s * lhw], 7 * DS, { f: s });
+  line(c, M.lead, [lx0, lR + 0.1, 0], [lx1, lR + 0.1, 0], 0.1, 0.16, 1.1);
+  for (let k = 0; k < 5; k++) {
+    const t0 = -Math.PI / 2 + k * Math.PI / 5, t1 = t0 + Math.PI / 5;
+    tri(c, M.lead, [lx1 + lhw * Math.cos(t0), lE, lhw * Math.sin(t0)], [lx1 + lhw * Math.cos(t1), lE, lhw * Math.sin(t1)], [lx1, lR, 0], 7 * DS, { up: true });
+  }
+}
+
+/* ---------- 周边场地（示意简图） ---------- */
+function palace(c) {
+  const X0 = 140, X1 = 222, Z0 = -150, Z1 = 30, H = 21;
+  box(c, M.context, X0, X1, Z0, Z1, 0, H, 0.5 * DS, 0.45);
+  boxEdges(c, M.context, X0, X1, Z0, Z1, 0, H, 0.9, 0.3, 1.0);
+  box(c, M.context, 212, 224, -172, -160, 0, 62, 0.5 * DS, 0.4);                       // 伊丽莎白塔
+  boxEdges(c, M.context, 212, 224, -172, -160, 0, 62, 0.7, 0.3, 1.05);
+  prism(c, M.context, 218, -166, 8.5, 0.02, 62, 96, 0.5 * DS, { sides: 4, rot: Math.PI / 4 });
+  for (const [dx, dz] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) ring(c, M.gilt, 218 + dx * 6.05, 55, -166 + dz * 6.05, 3.4, dx === 0 ? 0 : 1, 0.25, 0.2, 1.0);
+  box(c, M.context, 140, 162, 8, 30, 0, 98.5, 0.5 * DS, 0.4);                          // 维多利亚塔
+  boxEdges(c, M.context, 140, 162, 8, 30, 0, 98.5, 0.7, 0.3, 1.05);
+  for (const [px, pz] of [[141, 9], [161, 9], [141, 29], [161, 29]]) prism(c, M.context, px, pz, 2.2, 0.02, 98.5, 106, 0.5 * DS, { sides: 4, rot: Math.PI / 4 });
+  prism(c, M.context, 180, -60, 9, 9, 0, 78, 0.5 * DS, { sides: 8 });                   // 中央塔
+  prism(c, M.context, 180, -60, 9.5, 0.02, 78, 91, 0.5 * DS, { sides: 8 });
+  box(c, M.context, 140, 166, -150, -104, 0, 20, 0.5 * DS, 0);                          // 威斯敏斯特厅
+  boxEdges(c, M.context, 140, 166, -150, -104, 0, 20, 0.9, 0.3, 1.0);
+  quad(c, M.context, [140, 20, -150], [26, 0, 0], [0, 9, 23], 0.4 * DS, { f: -1 });
+  quad(c, M.context, [140, 20, -104], [26, 0, 0], [0, 9, -23], 0.4 * DS, { f: 1 });
+}
+function bridge(c) {
+  const z0 = -178, z1 = -152, xa = 222, xb = 395, n = 7, sp = (xb - xa) / n;
+  slab(c, M.context, xa, xb, z0, z1, 6.5, 0.5 * DS, { sh: 0.9 });
+  for (const [z, f] of [[z0, -1], [z1, 1]]) {
+    const ops = [];
+    for (let k = 0; k < n; k++) ops.push({ k: 3, u: (k + 0.5) * sp, v: 0, w: sp * 0.82, h: 6.2 });
+    wallZ(c, M.context, xa, xb, z, -2.6, 6.5, 0.55 * DS, ops, { f });
+    line(c, M.context, [xa, 7.3, z], [xb, 7.3, z], 0.2, 0.2, 1.0);
+  }
+}
+function trees(c) {
+  const T = [];
+  for (let i = 0; i < 10; i++) { const a = i / 10 * 6.2832; T.push([-135 + Math.cos(a) * 42, -20 + Math.sin(a) * 38, 4.2]); }
+  for (let i = 0; i < 8; i++) T.push([-60 + i * 14, -42 - (i % 2) * 5, 3.6]);
+  for (let i = 0; i < 34; i++) T.push([-320 + rnd() * 140, -280 + rnd() * 150, 4 + rnd() * 2]);
+  for (let i = 0; i < 14; i++) T.push([228, -240 + i * 36, 3.8]);
+  for (let i = 0; i < 6; i++) T.push([-70 + i * 22, 110 + rnd() * 10, 3.6]);
+  for (const [x, z, r] of T) {
+    const cnt = Math.round(4 * Math.PI * r * r * 0.55 * DS);
+    for (let i = 0; i < cnt; i++) {
+      const u = rnd() * 2 - 1, a = rnd() * 6.2832, s = Math.sqrt(1 - u * u), rr = r * (0.75 + 0.25 * rnd());
+      add(x + Math.cos(a) * s * rr, r * 1.25 + u * rr * 0.85, z + Math.sin(a) * s * rr, c, M.grass, 0.7 + 0.35 * u, (rnd() * 3) | 0);
+    }
+    for (let i = 0; i < 40; i++) add(x + (rnd() - 0.5) * 0.5, rnd() * r * 0.7, z + (rnd() - 0.5) * 0.5, c, M.timber, 0.7, 0);
+  }
+}
+function site() {
+  const c = C.site; setExp(0, 0, 0);
+  const GX0 = -210, GX1 = 400, GZ0 = -290, GZ1 = 290, RIVX0 = 235, RIVX1 = 395;
+  const rivX = z => 25 * Math.sin(z / 170);
+  const inChurch = (x, z) => x > -78 && x < 88 && z > -34 && z < 47;
+  for (let i = 0; i < 82000; i++) {
+    const x = GX0 + rnd() * (GX1 - GX0), z = GZ0 + rnd() * (GZ1 - GZ0), rr = Math.hypot(x - 5, z);
+    const p = rr < 130 ? 1 : rr < 230 ? 0.24 : 0.08;      // 近处约 0.25 点/㎡，远处渐稀
+    if (rnd() > p || inChurch(x, z)) continue;
+    const rx = rivX(z);
+    if (x > RIVX0 + rx && x < RIVX1 + rx) continue;
+    add(x, 0, z, c, M.ground, 0.75 + 0.2 * rnd(), 0);
+  }
+  // 泰晤士河：流向线 + 稀疏填充，远处也能读出河面
+  const NW = 15;
+  for (let k = 0; k < NW; k++) {
+    const xo = RIVX0 + (k + 0.5) / NW * (RIVX1 - RIVX0);
+    for (let z = GZ0; z < GZ1; z += 1.7) add(xo + rivX(z) + (rnd() - 0.5) * 1.4, -2.6 + (rnd() - 0.5) * 0.3, z + (rnd() - 0.5) * 1.2, c, M.water, 0.85 + 0.25 * rnd(), k % 2);
+  }
+  for (let i = 0; i < 3500; i++) {
+    const z = GZ0 + rnd() * (GZ1 - GZ0), x = RIVX0 + rnd() * (RIVX1 - RIVX0) + rivX(z);
+    add(x, -2.6, z, c, M.water, 0.8 + 0.25 * rnd(), (rnd() * 2) | 0);
+  }
+  // 两岸堤线
+  for (const xb of [RIVX0, RIVX1]) for (let z = GZ0; z < GZ1; z += 0.8) add(xb + rivX(z) + (rnd() - 0.5) * 0.5, 0.2 + (rnd() - 0.5) * 0.4, z, c, M.context, 1.0, 0);
+  palace(c); bridge(c);
+  box(c, M.context, -52, -20, -68, -52, 0, 14, 0.6 * DS);                             // 圣玛格丽特教堂
+  boxEdges(c, M.context, -52, -20, -68, -52, 0, 14, 0.8, 0.3, 1.0);
+  box(c, M.context, -57, -49, -67, -53, 0, 30, 0.6 * DS);
+  prism(c, M.context, -53, -60, 5.5, 0.02, 30, 36, 0.5 * DS, { sides: 4, rot: Math.PI / 4 });
+  const blocks = [[-150, -60, -140, -92, 24], [-30, 100, -170, -112, 28], [-215, -176, -62, 10, 20], [-190, -112, 42, 128, 22],
+    [-58, 8, 54, 100, 15], [130, 222, -215, -175, 18], [-120, -70, 140, 210, 20]];
+  for (const b of blocks) box(c, M.context, b[0], b[1], b[2], b[3], 0, b[4], 0.22 * DS);
+  slab(c, M.grass, -165, -105, -55, 15, 0.08, 0.8 * DS);                              // 议会广场草坪
+  slab(c, M.grass, -320, -180, -280, -120, 0.08, 0.25 * DS);                           // 圣詹姆斯公园
+  trees(c);
+}
+
+/* ---------- 组装 ---------- */
+function buildAll() {
+  setExp(0, 0, 0);
+  elevWalls(C.nave, -1, DIM.xTowE, BAY_N, BAYW); elevWalls(C.nave, 1, DIM.xTowE, BAY_N, BAYW);
+  slab(C.nave, M.marble, DIM.xTowE, DIM.xCrossW, -DIM.wallIn, DIM.wallIn, 0.06, 9 * DS);
+  setExp(0, 26, 0);
+  ribVault(C.vault, DIM.xTowE, DIM.xCrossW, BAY_N, BAYW, DIM.wallIn, DIM.hVaultSpring, DIM.hVaultApex - DIM.hVaultSpring, 0, 0);
+  aisle(-1); aisle(1);
+  naveButtresses();
+  westFront(); tower(-1); tower(1);
+  crossing();
+  transept(-1); transept(1);
+  rose(0, 21.5, -30.5, 4.6, -1); rose(0, 19.5, 30.5, 2.4, 1);
+  choir(); apse(); ladyChapel(); chapterHouse(); cloister(); roofs();
+  site();
+  setExp(0, 0, 0);
+}
+buildAll();
+
+/* 构件包围球 / 点数统计 */
+const compBounds = COMPS.map(() => ({ n: 0, min: [1e9, 1e9, 1e9], max: [-1e9, -1e9, -1e9] }));
+const matTotals = new Uint32Array(NM);
+for (let i = 0; i < N; i++) {
+  const o = i * STRIDE, p = o >> 2, b = compBounds[U8[o + 16]];
+  b.n++; matTotals[U8[o + 17]]++;
+  for (let k = 0; k < 3; k++) { const v = F32[p + k]; if (v < b.min[k]) b.min[k] = v; if (v > b.max[k]) b.max[k] = v; }
+}
+compBounds.forEach(b => {
+  b.c = [(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2];
+  b.r = 0.5 * Math.hypot(b.max[0] - b.min[0], b.max[1] - b.min[1], b.max[2] - b.min[2]);
+});
+const abbeyBox = compBounds.reduce((a, b, i) => i === C.site ? a : {
+  min: [Math.min(a.min[0], b.min[0]), Math.min(a.min[1], b.min[1]), Math.min(a.min[2], b.min[2])],
+  max: [Math.max(a.max[0], b.max[0]), Math.max(a.max[1], b.max[1]), Math.max(a.max[2], b.max[2])],
+}, { min: [1e9, 1e9, 1e9], max: [-1e9, -1e9, -1e9] });
+const sphereOf = (mn, mx, k) => ({ c: [(mn[0] + mx[0]) / 2, (mn[1] + mx[1]) / 2, (mn[2] + mx[2]) / 2], r: 0.5 * Math.hypot(mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]) * k });
+const ABBEY = sphereOf(abbeyBox.min, abbeyBox.max, 0.84);
+const SITE = { c: [60, 10, 0], r: 300 };
+const HOME = { c: [32, 30, 0], r: 100 };        // 默认视角：教堂 + 威斯敏斯特宫 + 泰晤士河同框
+
+/* ---------- 4. WebGL ---------- */
+const canvas = $('#gl');
+const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: true, stencil: false, powerPreference: 'high-performance' });
+if (!gl) {
+  const msg = $('#msg'); msg.style.display = 'flex';
+  msg.textContent = '此浏览器不支持 WebGL2，无法显示点云。请换用新版 Chrome / Edge / Firefox / Safari。';
+  return;
+}
+const FOV = 35 * Math.PI / 180, BG = [0.043, 0.055, 0.075];
+const VS = `#version 300 es
+precision highp float;
+layout(location=0) in vec3 aPos;
+layout(location=1) in vec4 aCol;
+layout(location=2) in vec2 aId;
+layout(location=3) in vec4 aExp;
+uniform mat4 uMVP;
+uniform float uExplode, uExpScale, uFocus, uHover, uPxPerUnit, uPointWorld, uCutBand;
+uniform vec4 uClipA, uClipB;
+uniform vec2 uClipOn, uSizeClamp, uFog;
+uniform float uMatVis[${NM}];
+uniform vec3 uAccent, uBg;
+out vec3 vCol;
+out float vAlive;
+out float vMat;
+void main(){
+  vec3 p = aPos + aExp.xyz * (uExpScale * uExplode);
+  vAlive = 1.0;
+  float cl = 1e9;
+  if (uClipOn.x > 0.5) { cl = uClipA.w - dot(p, uClipA.xyz); if (cl < 0.0) vAlive = 0.0; }
+  if (uClipOn.y > 0.5) { float c2 = uClipB.w - dot(p, uClipB.xyz); if (c2 < 0.0) vAlive = 0.0; cl = min(cl, c2); }
+  int m = int(aId.y + 0.5);
+  if (uMatVis[m] < 0.5) vAlive = 0.0;
+  vMat = float(m);
+  vec4 cp = uMVP * vec4(p, 1.0);
+  gl_Position = vAlive > 0.5 ? cp : vec4(2.0, 2.0, 2.0, 1.0);
+  float w = max(cp.w, 1e-4);
+  float sz = uPointWorld * uPxPerUnit / w * aCol.a;               // aCol.a：逐点尺寸系数（窗花等细部用半尺寸）
+  gl_PointSize = vAlive > 0.5 ? clamp(sz, uSizeClamp.x * aCol.a, uSizeClamp.y * aCol.a) : 0.0;
+  vec3 c = aCol.rgb * clamp(sz / 1.6, 0.62, 1.0);
+  int ci = int(aId.x + 0.5);
+  if (uFocus > -0.5 && abs(float(ci) - uFocus) > 0.5) c *= 0.22;
+  if (uHover > -0.5 && abs(float(ci) - uHover) < 0.5) c = mix(c, vec3(1.0), 0.16) * 1.12;
+  if (cl < uCutBand) c = mix(c, uAccent, 0.85);
+  float fog = clamp((w - uFog.x) / (uFog.y - uFog.x), 0.0, 1.0);
+  vCol = mix(c, uBg, fog * 0.6);
+}`;
+const FS = `#version 300 es
+precision mediump float;
+in vec3 vCol;
+out vec4 o;
+void main(){
+  vec2 d = gl_PointCoord - 0.5;
+  if (dot(d, d) > 0.25) discard;
+  o = vec4(vCol, 1.0);
+}`;
+const FS_COUNT = `#version 300 es
+precision mediump float;
+out vec4 o;
+void main(){ o = vec4(0.0); }`;
+const VS_PLANE = `#version 300 es
+layout(location=0) in vec3 aP;
+uniform mat4 uMVP;
+void main(){ gl_Position = uMVP * vec4(aP, 1.0); }`;
+const FS_PLANE = `#version 300 es
+precision mediump float;
+uniform vec4 uColor;
+out vec4 o;
+void main(){ o = uColor; }`;
+
+let prog, progCount, progPlane, vao, vbo, tfBuf, tf, planeBuf, U, UC, UP, planeVao;
+function compile(type, src) {
+  const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) || 'shader');
+  return s;
+}
+function program(vs, fs, tfVaryings) {
+  const p = gl.createProgram();
+  gl.attachShader(p, compile(gl.VERTEX_SHADER, vs)); gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs));
+  if (tfVaryings) gl.transformFeedbackVaryings(p, tfVaryings, gl.INTERLEAVED_ATTRIBS);
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) || 'link');
+  const u = {};
+  const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < n; i++) { const info = gl.getActiveUniform(p, i); u[info.name.replace(/\[0\]$/, '')] = gl.getUniformLocation(p, info.name); }
+  return { p, u };
+}
+function initGL() {
+  const main = program(VS, FS), cnt = program(VS, FS_COUNT, ['vAlive', 'vMat']);
+  prog = main.p; U = main.u; progCount = cnt.p; UC = cnt.u;
+  const pl = program(VS_PLANE, FS_PLANE); progPlane = pl.p; UP = pl.u;
+  vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+  vbo = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+  gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(BUF, 0, N * STRIDE), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, STRIDE, 0);
+  gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, true, STRIDE, 12);
+  gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.UNSIGNED_BYTE, false, STRIDE, 16);
+  gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.BYTE, false, STRIDE, 20);
+  gl.bindVertexArray(null);
+  tfBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, tfBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, N * 8, gl.DYNAMIC_COPY); gl.bindBuffer(gl.ARRAY_BUFFER, null);
+  tf = gl.createTransformFeedback();
+  planeVao = gl.createVertexArray(); gl.bindVertexArray(planeVao);
+  planeBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, planeBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, 12 * 4 * 3, gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 12, 0);
+  gl.bindVertexArray(null);
+  gl.bindBuffer(gl.ARRAY_BUFFER, null);
+  gl.disable(gl.CULL_FACE);
+}
+try { initGL(); } catch (e) {
+  const msg = $('#msg'); msg.style.display = 'flex';
+  msg.textContent = '着色器初始化失败：' + e.message;
+  return;
+}
+
+/* ---------- 5. 状态 / 相机 ---------- */
+const state = {
+  explode: 0,
+  clipX: { on: false, c: -20, flip: false },
+  clipZ: { on: false, c: 0, flip: false },
+  matVis: MATS.map(() => true),
+  focus: -1, hover: -1,
+};
+const cam = { az: -0.78, el: 0.34, dist: 300, tx: HOME.c[0], ty: HOME.c[1], tz: HOME.c[2] };
+let fitSphere = HOME, userMoved = false;
+const MVP = new Float32Array(16), PV = new Float32Array(16), V = new Float32Array(16), P = new Float32Array(16);
+let sent = null;
+
+function perspective(o, fovy, aspect, near, far) {
+  const f = 1 / Math.tan(fovy / 2), nf = 1 / (near - far);
+  o.fill(0); o[0] = f / aspect; o[5] = f; o[10] = (far + near) * nf; o[11] = -1; o[14] = 2 * far * near * nf;
+}
+function lookAt(o, ex, ey, ez, cx, cy, cz) {
+  let zx = ex - cx, zy = ey - cy, zz = ez - cz, l = Math.hypot(zx, zy, zz) || 1; zx /= l; zy /= l; zz /= l;
+  let xx = zz, xy = 0, xz = -zx; l = Math.hypot(xx, xy, xz) || 1; xx /= l; xy /= l; xz /= l;
+  const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
+  o[0] = xx; o[1] = yx; o[2] = zx; o[3] = 0; o[4] = xy; o[5] = yy; o[6] = zy; o[7] = 0; o[8] = xz; o[9] = yz; o[10] = zz; o[11] = 0;
+  o[12] = -(xx * ex + xy * ey + xz * ez); o[13] = -(yx * ex + yy * ey + yz * ez); o[14] = -(zx * ex + zy * ey + zz * ez); o[15] = 1;
+}
+function m4mul(o, a, b) {
+  const t = new Float32Array(16);
+  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++)
+    t[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
+  o.set(t);
+}
+function updateMatrices() {
+  const aspect = canvas.width / Math.max(1, canvas.height);
+  const ce = Math.cos(cam.el), se = Math.sin(cam.el);
+  const ex = cam.tx + cam.dist * ce * Math.sin(cam.az), ey = cam.ty + cam.dist * se, ez = cam.tz + cam.dist * ce * Math.cos(cam.az);
+  perspective(P, FOV, aspect, 1.5, 4000);
+  lookAt(V, ex, ey, ez, cam.tx, cam.ty, cam.tz);
+  m4mul(PV, P, V); MVP.set(PV);
+}
+const clipA = () => state.clipX.flip ? [-1, 0, 0, -state.clipX.c] : [1, 0, 0, state.clipX.c];
+const clipB = () => state.clipZ.flip ? [0, 0, -1, -state.clipZ.c] : [0, 0, 1, state.clipZ.c];
+const pxPerUnit = () => canvas.height / (2 * Math.tan(FOV / 2));
+function fitDist(r) {
+  const aspect = canvas.width / Math.max(1, canvas.height);
+  const lim = Math.min(FOV, 2 * Math.atan(Math.tan(FOV / 2) * aspect)) / 2;
+  return r / Math.sin(lim) * 1.04;
+}
+function setUniforms(u) {
+  const a = clipA(), b = clipB(), dpr = Math.min(window.devicePixelRatio || 1, 2);
+  gl.uniformMatrix4fv(u.uMVP, false, MVP);
+  gl.uniform1f(u.uExplode, state.explode);
+  gl.uniform1f(u.uExpScale, EXS);
+  gl.uniform1f(u.uFocus, state.focus);
+  gl.uniform1f(u.uHover, state.hover);
+  gl.uniform1f(u.uPxPerUnit, pxPerUnit());
+  gl.uniform1f(u.uPointWorld, 0.34 * Math.max(1, cam.dist / 380));   // 拉远时保持点的屏幕尺寸，周边不至于消失
+  gl.uniform1f(u.uCutBand, 0.34);
+  gl.uniform4f(u.uClipA, a[0], a[1], a[2], a[3]);
+  gl.uniform4f(u.uClipB, b[0], b[1], b[2], b[3]);
+  gl.uniform2f(u.uClipOn, state.clipX.on ? 1 : 0, state.clipZ.on ? 1 : 0);
+  gl.uniform2f(u.uSizeClamp, 1.35 * dpr, 5.5 * dpr);
+  gl.uniform2f(u.uFog, cam.dist * 1.7, cam.dist * 7.0);
+  gl.uniform3f(u.uAccent, 1.0, 0.56, 0.24);
+  gl.uniform3f(u.uBg, BG[0], BG[1], BG[2]);
+  gl.uniform1fv(u.uMatVis, state.matVis.map(v => v ? 1 : 0));
+  sent = { explode: state.explode, a, b, on: [state.clipX.on, state.clipZ.on], matVis: state.matVis.slice(), focus: state.focus };
+}
+const planeArr = new Float32Array(36);
+function render() {
+  updateMatrices();
+  gl.viewport(0, 0, canvas.width, canvas.height);
+  gl.clearColor(BG[0], BG[1], BG[2], 1);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND);
+  gl.useProgram(prog); setUniforms(U);
+  gl.bindVertexArray(vao); gl.drawArrays(gl.POINTS, 0, N);
+  // 剖切面（半透明，不写深度 → 不与点云抢占深度，避免闪烁）
+  let k = 0;
+  const push = (x, y, z) => { planeArr[k++] = x; planeArr[k++] = y; planeArr[k++] = z; };
+  if (state.clipX.on) { const x = state.clipX.c; push(x, 0, -75); push(x, 0, 75); push(x, 82, 75); push(x, 0, -75); push(x, 82, 75); push(x, 82, -75); }
+  if (state.clipZ.on) { const z = state.clipZ.c; push(-95, 0, z); push(100, 0, z); push(100, 82, z); push(-95, 0, z); push(100, 82, z); push(-95, 82, z); }
+  if (k) {
+    gl.useProgram(progPlane); gl.uniformMatrix4fv(UP.uMVP, false, MVP);
+    gl.bindVertexArray(planeVao); gl.bindBuffer(gl.ARRAY_BUFFER, planeBuf);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, planeArr.subarray(0, k));
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+    if (state.clipX.on) { gl.uniform4f(UP.uColor, 1.0, 0.56, 0.24, 0.10); gl.drawArrays(gl.TRIANGLES, 0, 6); }
+    if (state.clipZ.on) { gl.uniform4f(UP.uColor, 0.37, 0.78, 0.9, 0.10); gl.drawArrays(gl.TRIANGLES, state.clipX.on ? 6 : 0, 6); }
+    gl.depthMask(true); gl.disable(gl.BLEND);
+  }
+  gl.bindVertexArray(null);
+  gl.bindBuffer(gl.ARRAY_BUFFER, null);
+}
+
+/* ---------- 6. 统计 / 自检 ---------- */
+function cpuCounts() {
+  const cnt = new Uint32Array(NM), ex = state.explode * EXS;
+  const a = clipA(), b = clipB(), onX = state.clipX.on, onZ = state.clipZ.on, mv = state.matVis;
+  for (let i = 0; i < N; i++) {
+    const o = i * STRIDE, p = o >> 2, m = U8[o + 17];
+    if (!mv[m]) continue;
+    const x = F32[p] + I8[o + 20] * ex, y = F32[p + 1] + I8[o + 21] * ex, z = F32[p + 2] + I8[o + 22] * ex;
+    if (onX && x * a[0] + y * a[1] + z * a[2] > a[3]) continue;
+    if (onZ && x * b[0] + y * b[1] + z * b[2] > b[3]) continue;
+    cnt[m]++;
+  }
+  return cnt;
+}
+function gpuCounts() {
+  const out = new Float32Array(N * 2), cnt = new Uint32Array(NM);
+  gl.useProgram(progCount); setUniforms(UC);
+  gl.bindVertexArray(vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, null);
+  gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, tf);
+  gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, tfBuf);
+  gl.enable(gl.RASTERIZER_DISCARD);
+  gl.beginTransformFeedback(gl.POINTS);
+  gl.drawArrays(gl.POINTS, 0, N);
+  gl.endTransformFeedback();
+  gl.disable(gl.RASTERIZER_DISCARD);
+  gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null);
+  gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null);
+  gl.bindVertexArray(null);
+  gl.bindBuffer(gl.ARRAY_BUFFER, tfBuf);
+  gl.getBufferSubData(gl.ARRAY_BUFFER, 0, out);
+  gl.bindBuffer(gl.ARRAY_BUFFER, null);
+  let total = 0;
+  for (let i = 0; i < N; i++) if (out[i * 2] > 0.5) { cnt[out[i * 2 + 1] | 0]++; total++; }
+  return { cnt, total };
+}
+const legendRows = [];
+const fmtInt = v => v.toLocaleString('en-US');
+function updateCounts() {
+  const cnt = cpuCounts();
+  let sum = 0;
+  legendRows.forEach((r, i) => {
+    sum += cnt[i];
+    const s = fmtInt(cnt[i]);
+    if (r.vis.textContent !== s) r.vis.textContent = s;
+  });
+  return { cnt, sum };
+}
+function stateIsHome() {
+  return state.explode === 0 && !state.clipX.on && !state.clipZ.on && state.focus < 0 && state.matVis.every(Boolean);
+}
+function selfCheck() {
+  render();                                   // 确保 GPU uniform 与状态同步
+  const cpu = cpuCounts(), gpu = gpuCounts(), errs = [];
+  let cpuSum = 0, gpuSum = 0;
+  for (let m = 0; m < NM; m++) {
+    cpuSum += cpu[m]; gpuSum += gpu.cnt[m];
+    if (cpu[m] !== gpu.cnt[m]) errs.push(`${MATS[m].name}：CPU ${cpu[m]} ≠ GPU ${gpu.cnt[m]}`);
+    const dom = parseInt(legendRows[m].vis.textContent.replace(/,/g, ''), 10);
+    if (dom !== cpu[m]) errs.push(`${MATS[m].name}：图例 ${dom} ≠ 统计 ${cpu[m]}`);
+    if (legendRows[m].el.classList.contains('off') !== !state.matVis[m]) errs.push(`${MATS[m].name}：图例开关与筛选状态不符`);
+  }
+  const a = clipA(), b = clipB();
+  if (!sent || sent.explode !== state.explode || sent.a[3] !== a[3] || sent.b[3] !== b[3] ||
+      sent.on[0] !== state.clipX.on || sent.on[1] !== state.clipZ.on || sent.matVis.some((v, i) => v !== state.matVis[i]))
+    errs.push('GPU uniform 与状态不同步');
+  const hidden = state.matVis.filter(v => !v).length, clips = (state.clipX.on ? 1 : 0) + (state.clipZ.on ? 1 : 0);
+  const el = $('#chk');
+  if (errs.length) {
+    el.className = 'chk bad';
+    el.innerHTML = '<b>✗ 不一致</b><br>' + errs.slice(0, 4).map(e => e.replace(/</g, '&lt;')).join('<br>');
+  } else {
+    el.className = 'chk ok';
+    el.innerHTML = `<b>✓ 一致</b>　渲染 ${fmtInt(gpu.total)} 点 = 图例合计 ${fmtInt(cpuSum)}<br>` +
+      `GPU 回读与 CPU 统计逐材质相等（${NM} 种材质）<br>` +
+      `剖切 ${clips} 个 · 隐藏材质 ${hidden} 种 · 聚焦 ${state.focus < 0 ? '无' : COMPS[state.focus].name} · ` +
+      (stateIsHome() ? `复位状态 ✓（全部 ${fmtInt(N)} 点可见）` : `共 ${fmtInt(N)} 点`);
+  }
+  return { ok: !errs.length, errs, cpuSum, gpuSum: gpu.total };
+}
+let chkTimer = 0;
+function scheduleCheck() { clearTimeout(chkTimer); chkTimer = setTimeout(() => { try { selfCheck(); } catch (e) { console.error(e); } }, 220); }
+
+/* ---------- 7. 相机动画 / 交互 ---------- */
+let tween = null, raf = 0, hoverPending = null;
+function requestRender() { if (!raf) raf = requestAnimationFrame(frame); }
+function tweenTo(to, dur) {
+  const from = { az: cam.az, el: cam.el, dist: cam.dist, tx: cam.tx, ty: cam.ty, tz: cam.tz };
+  const tgt = Object.assign({}, from, to);
+  let da = tgt.az - from.az; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
+  tgt.az = from.az + da;
+  tween = { t0: performance.now(), dur: dur || 420, from, to: tgt };
+  requestRender();
+}
+function stepTween(now) {
+  if (!tween) return;
+  const k = Math.min(1, (now - tween.t0) / tween.dur), e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+  for (const key of ['az', 'el', 'dist', 'tx', 'ty', 'tz']) cam[key] = tween.from[key] + (tween.to[key] - tween.from[key]) * e;
+  if (k >= 1) tween = null;
+}
+function fitTo(sphere, az, el, dur) {
+  fitSphere = sphere; userMoved = false;
+  tweenTo({ tx: sphere.c[0], ty: sphere.c[1], tz: sphere.c[2], dist: fitDist(sphere.r), az: az === undefined ? cam.az : az, el: el === undefined ? cam.el : el }, dur);
+}
+function frame(now) {
+  raf = 0;
+  stepTween(now);
+  if (hoverPending) { const h = hoverPending; hoverPending = null; doHover(h.x, h.y); }
+  render();
+  updateOverlays();
+  if (tween) requestRender();
+}
+function project(x, y, z) {
+  const w = MVP[3] * x + MVP[7] * y + MVP[11] * z + MVP[15];
+  if (w <= 0.01) return null;
+  return {
+    x: ((MVP[0] * x + MVP[4] * y + MVP[8] * z + MVP[12]) / w * 0.5 + 0.5) * canvas.clientWidth,
+    y: (1 - ((MVP[1] * x + MVP[5] * y + MVP[9] * z + MVP[13]) / w * 0.5 + 0.5)) * canvas.clientHeight, w,
+  };
+}
+function pick(px, py, rad, step) {
+  const m = MVP, W = canvas.clientWidth, H = canvas.clientHeight, ex = state.explode * EXS;
+  const a = clipA(), b = clipB(), onX = state.clipX.on, onZ = state.clipZ.on, mv = state.matVis, r2 = rad * rad;
+  let best = -1, bestW = 1e9;
+  for (let i = 0; i < N; i += step) {
+    const o = i * STRIDE, p = o >> 2;
+    if (!mv[U8[o + 17]]) continue;
+    const x = F32[p] + I8[o + 20] * ex, y = F32[p + 1] + I8[o + 21] * ex, z = F32[p + 2] + I8[o + 22] * ex;
+    if (onX && x * a[0] + y * a[1] + z * a[2] > a[3]) continue;
+    if (onZ && x * b[0] + y * b[1] + z * b[2] > b[3]) continue;
+    const w = m[3] * x + m[7] * y + m[11] * z + m[15];
+    if (w <= 0.01 || w >= bestW) continue;
+    const sx = ((m[0] * x + m[4] * y + m[8] * z + m[12]) / w * 0.5 + 0.5) * W;
+    const sy = (1 - ((m[1] * x + m[5] * y + m[9] * z + m[13]) / w * 0.5 + 0.5)) * H;
+    const d = (sx - px) * (sx - px) + (sy - py) * (sy - py);
+    if (d < r2) { bestW = w; best = i; }
+  }
+  return best;
+}
+function compAt(i) { return i < 0 ? -1 : U8[i * STRIDE + 16]; }
+function focusComp(i) {
+  if (i < 0 || i >= NC) return;
+  state.focus = i;
+  const b = compBounds[i];
+  fitTo(i === C.site ? SITE : { c: b.c, r: Math.max(b.r * 0.92, 7) });
+  syncUI();
+}
+function clearFocus() { if (state.focus < 0) return; state.focus = -1; syncUI(); }
+function doHover(x, y) {
+  const i = pick(x, y, 7, 2), c = compAt(i);
+  if (c !== state.hover) { state.hover = c; requestRender(); }
+  const tip = $('#tip');
+  if (c < 0) { tip.style.visibility = 'hidden'; return; }
+  tip.innerHTML = COMPS[c].name + '<small>点击聚焦</small>';
+  tip.style.visibility = 'visible';
+  const w = tip.offsetWidth || 120;
+  tip.style.transform = `translate(${Math.round(Math.min(canvas.clientWidth - w - 8, x + 14))}px,${Math.round(Math.max(4, y - 30))}px)`;
+}
+
+/* 指针交互 */
+const ptrs = new Map();
+let drag = null;
+canvas.addEventListener('pointerdown', e => {
+  canvas.setPointerCapture(e.pointerId);
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (ptrs.size === 1) drag = { x: e.clientX, y: e.clientY, moved: 0, mode: (e.button === 2 || e.shiftKey) ? 'pan' : 'rotate', btn: e.button };
+  else if (ptrs.size === 2) {
+    const [a, b] = Array.from(ptrs.values());
+    drag = { moved: 99, mode: 'pinch', d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
+  }
+  tween = null; canvas.classList.add('drag');
+  $('#tip').style.visibility = 'hidden';
+});
+canvas.addEventListener('pointermove', e => {
+  const p = ptrs.get(e.pointerId);
+  if (!p) { if (e.pointerType === 'mouse') hoverPending = { x: e.offsetX, y: e.offsetY }; return; }
+  const dx = e.clientX - p.x, dy = e.clientY - p.y;
+  p.x = e.clientX; p.y = e.clientY;
+  if (!drag) return;
+  if (drag.mode === 'pinch' && ptrs.size >= 2) {
+    const [a, b] = Array.from(ptrs.values());
+    const d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    if (drag.d > 0) zoomBy(drag.d / Math.max(1, d), null);
+    panBy(mx - drag.mx, my - drag.my);
+    drag.d = d; drag.mx = mx; drag.my = my;
+  } else if (drag.mode === 'rotate') {
+    drag.moved += Math.abs(dx) + Math.abs(dy);
+    cam.az -= dx * 0.0062; cam.el = Math.max(-0.08, Math.min(1.45, cam.el + dy * 0.0062));
+    requestRender();
+  } else if (drag.mode === 'pan') {
+    drag.moved += Math.abs(dx) + Math.abs(dy);
+    panBy(dx, dy);
+  }
+});
+function endPtr(e) {
+  const had = ptrs.delete(e.pointerId);
+  if (!had) return;
+  if (ptrs.size === 0) {
+    canvas.classList.remove('drag');
+    if (drag && drag.mode !== 'pinch' && drag.moved <= 5 && drag.btn === 0 && e.type === 'pointerup') {
+      const r = canvas.getBoundingClientRect();
+      const c = compAt(pick(e.clientX - r.left, e.clientY - r.top, 7, 1));
+      if (c >= 0) { if (c === state.focus) clearFocus(); else focusComp(c); }
+      else if (state.focus >= 0) clearFocus();
+    }
+    drag = null;
+  }
+}
+canvas.addEventListener('pointerup', endPtr);
+canvas.addEventListener('pointercancel', endPtr);
+canvas.addEventListener('pointerleave', () => { if (!drag) { state.hover = -1; $('#tip').style.visibility = 'hidden'; requestRender(); } });
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+function panBy(dx, dy) {
+  const k = cam.dist / (canvas.clientHeight / (2 * Math.tan(FOV / 2)));
+  const rx = V[0], ry = V[4], rz = V[8], ux = V[1], uy = V[5], uz = V[9];
+  cam.tx += (-dx * rx + dy * ux) * k; cam.ty += (-dx * ry + dy * uy) * k; cam.tz += (-dx * rz + dy * uz) * k;
+  userMoved = true; requestRender();
+}
+function zoomBy(f, anchor) {
+  const nd = Math.max(6, Math.min(1400, cam.dist * f));
+  const k = nd / cam.dist;
+  if (anchor) { cam.tx = anchor[0] - (anchor[0] - cam.tx) * k; cam.ty = anchor[1] - (anchor[1] - cam.ty) * k; cam.tz = anchor[2] - (anchor[2] - cam.tz) * k; }
+  cam.dist = nd; userMoved = true; requestRender();
+}
+canvas.addEventListener('wheel', e => {
+  e.preventDefault(); tween = null;
+  const r = canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  const i = pick(x, y, 9, 3);
+  let anchor = null;
+  if (i >= 0) { const o = i * STRIDE, p = o >> 2, ex = state.explode * EXS; anchor = [F32[p] + I8[o + 20] * ex, F32[p + 1] + I8[o + 21] * ex, F32[p + 2] + I8[o + 22] * ex]; }
+  zoomBy(Math.exp(Math.max(-1, Math.min(1, e.deltaY * 0.0016))), anchor);
+}, { passive: false });
+window.addEventListener('keydown', e => {
+  if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && e.key !== 'Escape') return;
+  if (e.key === 'Escape') clearFocus();
+  else if (e.key === 'r' || e.key === 'R') resetAll();
+  else if (e.key === '+' || e.key === '=') zoomBy(0.8, null);
+  else if (e.key === '-' || e.key === '_') zoomBy(1.25, null);
+});
+
+/* ---------- 8. 界面 ---------- */
+const ICONS = {
+  river: '<path d="M2 8c3-3 5 3 8 0s5-3 8 0 4 0 4 0M2 14c3-3 5 3 8 0s5-3 8 0 4 0 4 0M2 20c3-3 5 3 8 0s5-3 8 0 4 0 4 0"/>',
+  palace: '<path d="M3 21h18M5 21V9l2-3 2 3v12M15 21V9l2-3 2 3v12M9 21v-6h6v6M9 12h6"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  bridge: '<path d="M2 9h20M2 9v9M22 9v9M2 14c3-5 7-5 10 0 3-5 7-5 10 0"/>',
+  square: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M12 9v6M9 12h6"/>',
+  church: '<path d="M12 3v4M10 5h4M6 21V11l6-5 6 5v10M4 21h16M10 21v-5h4v5"/>',
+  yard: '<rect x="3" y="3" width="18" height="18"/><rect x="8" y="8" width="8" height="8"/>',
+  tower: '<path d="M9 21V8l3-5 3 5v13M7 21h10M9 12h6"/>',
+};
+const SITE_MARKS = [
+  { name: '泰晤士河', icon: 'river', p: [315, 0, 95], p2: [270, 0, -40] },
+  { name: '威斯敏斯特宫', icon: 'palace', p: [180, 26, -60] },
+  { name: '伊丽莎白塔（大本钟）', icon: 'clock', p: [218, 100, -166] },
+  { name: '维多利亚塔', icon: 'tower', p: [151, 104, 19] },
+  { name: '威斯敏斯特桥', icon: 'bridge', p: [310, 10, -165] },
+  { name: '议会广场', icon: 'square', p: [-135, 3, -20] },
+  { name: '圣玛格丽特教堂', icon: 'church', p: [-36, 24, -60] },
+  { name: '教长庭院', icon: 'yard', p: [-20, 6, 75] },
+];
+const rgb = c => `rgb(${c[0]},${c[1]},${c[2]})`;
+const swatchCSS = m => {
+  const cs = m.colors;
+  if (cs.length === 1) return rgb(cs[0]);
+  return `linear-gradient(90deg,${cs.map((c, i) => `${rgb(c)} ${(i / cs.length * 100).toFixed(1)}% ${((i + 1) / cs.length * 100).toFixed(1)}%`).join(',')})`;
+};
+const fmtM = v => (Math.round(v * 10) / 10).toString().replace('-', '−');
+
+(function buildUI() {
+  // 图例
+  const lg = $('#legend');
+  MATS.forEach((m, i) => {
+    const el = document.createElement('div');
+    el.className = 'lg'; el.tabIndex = 0; el.setAttribute('role', 'button'); el.setAttribute('aria-pressed', 'true');
+    el.innerHTML = `<span class="sw" style="background:${swatchCSS(m)}"></span><span class="nm">${m.name}</span>` +
+      `<span class="ct"><b class="vis">0</b> / ${fmtInt(matTotals[i])}</span><button class="solo" type="button" title="只看这一种材质">仅</button>`;
+    const row = { el, vis: $('.vis', el) };
+    legendRows.push(row);
+    const toggle = () => { state.matVis[i] = !state.matVis[i]; syncUI(); };
+    el.addEventListener('click', toggle);
+    el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+    $('.solo', el).addEventListener('click', e => {
+      e.stopPropagation();
+      const solo = state.matVis.every((v, k) => v === (k === i));
+      state.matVis = MATS.map((_, k) => solo ? true : k === i);
+      syncUI();
+    });
+    lg.appendChild(el);
+  });
+  // 构件
+  const cl = $('#comps');
+  COMPS.forEach((c, i) => {
+    const el = document.createElement('button');
+    el.type = 'button'; el.className = 'cl';
+    el.innerHTML = `<span class="dot"></span><span class="nm">${c.name}<small>${c.note}</small></span><span class="n">${fmtInt(compBounds[i].n)}</span>`;
+    el.addEventListener('click', () => { if (state.focus === i) clearFocus(); else focusComp(i); });
+    c.el = el; cl.appendChild(el);
+  });
+  // 周边简图
+  const sl = $('#siteList'), mk = $('#marks');
+  SITE_MARKS.forEach(s => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'sl';
+    b.innerHTML = `<svg viewBox="0 0 24 24">${ICONS[s.icon]}</svg><span class="nm">${s.name}</span><span class="n">→</span>`;
+    b.addEventListener('click', () => focusSite(s));
+    sl.appendChild(b);
+    const m = document.createElement('button');
+    m.type = 'button'; m.className = 'mk';
+    m.innerHTML = `<svg viewBox="0 0 24 24">${ICONS[s.icon]}</svg><span>${s.name}</span>`;
+    m.addEventListener('click', () => focusSite(s));
+    mk.appendChild(m); s.el = m; s.w = 0;
+  });
+  $('#hudsub').textContent = `1 单位 = 1 米 · 共 ${fmtInt(N)} 点 · 拖拽旋转 · 滚轮缩放 · 点击构件聚焦`;
+})();
+function focusSite(s) {
+  fitTo({ c: [s.p[0], Math.max(8, s.p[1] * 0.5), s.p[2]], r: 95 });
+  syncUI();
+}
+function measureMarks() { SITE_MARKS.forEach(s => { s.w = s.el.offsetWidth || 120; }); }
+let chipsKey = '';
+function syncUI() {
+  $('#exp').value = Math.round(state.explode * 100);
+  $('#expVal').textContent = Math.round(state.explode * 100) + '%';
+  const cx = state.clipX, cz = state.clipZ;
+  $('#cxOn').checked = cx.on; $('#cxPos').value = cx.c; $('#cxPos').disabled = !cx.on;
+  $('#cxVal').textContent = 'x = ' + fmtM(cx.c) + ' m';
+  $('#cxFlip').classList.toggle('on', cx.flip); $('#cxFlip').disabled = !cx.on; $('#cxView').disabled = !cx.on;
+  $('#czOn').checked = cz.on; $('#czPos').value = cz.c; $('#czPos').disabled = !cz.on;
+  $('#czVal').textContent = 'z = ' + fmtM(cz.c) + ' m';
+  $('#czFlip').classList.toggle('on', cz.flip); $('#czFlip').disabled = !cz.on; $('#czView').disabled = !cz.on;
+  legendRows.forEach((r, i) => { r.el.classList.toggle('off', !state.matVis[i]); r.el.setAttribute('aria-pressed', state.matVis[i] ? 'true' : 'false'); });
+  const hidden = state.matVis.filter(v => !v).length;
+  $('#btnClearFilter').disabled = hidden === 0;
+  COMPS.forEach((c, i) => c.el.classList.toggle('sel', i === state.focus));
+  $('#btnClearFocus').disabled = state.focus < 0;
+  const chips = [];
+  if (state.explode > 0) chips.push(`拆解 <b>${Math.round(state.explode * 100)}%</b>`);
+  if (cx.on) chips.push(`横剖 <b>x = ${fmtM(cx.c)} m${cx.flip ? ' · 反向' : ''}</b>`);
+  if (cz.on) chips.push(`纵剖 <b>z = ${fmtM(cz.c)} m${cz.flip ? ' · 反向' : ''}</b>`);
+  if (hidden) chips.push(`筛选 <b>隐藏 ${hidden} 种材质</b>`);
+  if (state.focus >= 0) chips.push(`聚焦 <b>${COMPS[state.focus].name}</b>`);
+  const key = chips.join('|');
+  if (key !== chipsKey) { chipsKey = key; $('#chips').innerHTML = chips.map(c => `<span class="chip">${c}</span>`).join(''); }
+  updateCounts();
+  requestRender();
+  scheduleCheck();
+}
+function resetAll() {
+  state.explode = 0;
+  state.clipX = { on: false, c: -20, flip: false };
+  state.clipZ = { on: false, c: 0, flip: false };
+  state.matVis = MATS.map(() => true);
+  state.focus = -1; state.hover = -1;
+  $('#tip').style.visibility = 'hidden';
+  fitTo(HOME, -0.78, 0.34, 420);
+  syncUI();
+}
+
+/* 覆盖层：场地图标、比例尺、指北针 —— 与点云在同一帧更新，避免标签滞后抖动 */
+function updateOverlays() {
+  const W = canvas.clientWidth, H = canvas.clientHeight, placed = [];
+  const inView = p => !!p && p.x > 6 && p.x < W - 6 && p.y > 70 && p.y < H - 20;
+  for (const s of SITE_MARKS) {
+    const w = s.w || 120;
+    let p = project(s.p[0], s.p[1], s.p[2]);
+    if (!inView(p) && s.p2) p = project(s.p2[0], s.p2[1], s.p2[2]);     // 主锚点出画时改用备用锚点
+    let vis = inView(p), x = 0;
+    if (vis) {
+      x = Math.max(6, Math.min(W - 6 - w, p.x - w / 2));               // 标签整体留在画布内，不被边缘裁切
+      const r = { x0: x, x1: x + w, y0: p.y - 34, y1: p.y - 12 };
+      for (const q of placed) if (r.x0 < q.x1 && r.x1 > q.x0 && r.y0 < q.y1 && r.y1 > q.y0) { vis = false; break; }
+      if (vis) placed.push(r);
+    }
+    s.el.style.transform = vis ? `translate(${Math.round(x)}px,${Math.round(p.y - 34)}px)` : 'translate(-9999px,-9999px)';
+    s.el.style.visibility = vis ? 'visible' : 'hidden';
+  }
+  const ppm = (H / (2 * Math.tan(FOV / 2))) / cam.dist;
+  let L = 1;
+  for (const n of [1, 2, 5, 10, 20, 50, 100, 200, 500]) { L = n; if (n * ppm >= 70) break; }
+  $('#scaleBar').style.width = Math.max(18, Math.round(L * ppm)) + 'px';
+  $('#scaleTxt').textContent = L + ' m';
+  const nx = -V[8], ny = -V[9];
+  $('#needle').setAttribute('transform', `rotate(${(Math.atan2(nx, ny) * 180 / Math.PI).toFixed(1)} 20 20)`);
+}
+
+/* 尺寸变化：立即同步重绘，避免画布出现空白帧 */
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const cw = canvas.clientWidth, ch = canvas.clientHeight;
+  const w = Math.max(1, Math.round(cw * dpr)), h = Math.max(1, Math.round(ch * dpr));
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  measureMarks();
+  if (fitSphere && !userMoved && !tween) {
+    cam.tx = fitSphere.c[0]; cam.ty = fitSphere.c[1]; cam.tz = fitSphere.c[2]; cam.dist = fitDist(fitSphere.r);
+  }
+  render(); updateOverlays();
+}
+if (window.ResizeObserver) new ResizeObserver(resize).observe($('#stage'));
+window.addEventListener('resize', resize);
+
+/* 控件绑定 */
+$('#exp').addEventListener('input', e => { state.explode = e.target.value / 100; syncUI(); });
+$('#cxOn').addEventListener('change', e => { state.clipX.on = e.target.checked; syncUI(); });
+$('#czOn').addEventListener('change', e => { state.clipZ.on = e.target.checked; syncUI(); });
+$('#cxPos').addEventListener('input', e => { state.clipX.c = +e.target.value; syncUI(); });
+$('#czPos').addEventListener('input', e => { state.clipZ.c = +e.target.value; syncUI(); });
+$('#cxFlip').addEventListener('click', () => { state.clipX.flip = !state.clipX.flip; syncUI(); });
+$('#czFlip').addEventListener('click', () => { state.clipZ.flip = !state.clipZ.flip; syncUI(); });
+$('#cxView').addEventListener('click', () => {
+  state.clipX.on = true;
+  fitTo({ c: [state.clipX.c, 17, 0], r: 46 }, state.clipX.flip ? -Math.PI / 2 : Math.PI / 2, 0.16);
+  syncUI();
+});
+$('#czView').addEventListener('click', () => {
+  state.clipZ.on = true;
+  fitTo({ c: [5, 17, state.clipZ.c], r: 88 }, state.clipZ.flip ? Math.PI : 0, 0.16);
+  syncUI();
+});
+$('#btnReset').addEventListener('click', resetAll);
+$('#sheetReset').addEventListener('click', e => { e.stopPropagation(); resetAll(); });
+$('#btnAbbey').addEventListener('click', () => { fitTo(ABBEY); syncUI(); });
+$('#btnSite').addEventListener('click', () => { fitTo(SITE, -0.5, 0.42); syncUI(); });
+$('#btnZoomIn').addEventListener('click', () => zoomBy(0.8, null));
+$('#btnZoomOut').addEventListener('click', () => zoomBy(1.25, null));
+$('#btnClearFilter').addEventListener('click', () => { state.matVis = MATS.map(() => true); syncUI(); });
+$('#btnClearFocus').addEventListener('click', clearFocus);
+$('#btnCheck').addEventListener('click', () => { selfCheck(); });
+$('#sheet').addEventListener('click', () => {
+  const side = $('#side'), c = side.classList.toggle('collapsed');
+  $('#sheet').setAttribute('aria-expanded', c ? 'false' : 'true');
+  $('#sheetArrow').textContent = c ? '▴' : '▾';
+  resize();
+});
+
+/* 上下文丢失恢复 */
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); });
+canvas.addEventListener('webglcontextrestored', () => { try { initGL(); requestRender(); } catch (err) { console.error(err); } });
+
+/* 调试 / 校验接口 */
+function frameHash() {
+  render();
+  const w = canvas.width, h = canvas.height, px = new Uint8Array(w * h * 4);
+  gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  let hs = 2166136261;
+  for (let i = 0; i < px.length; i += 4) { hs ^= px[i] | (px[i + 1] << 8) | (px[i + 2] << 16); hs = Math.imul(hs, 16777619); }
+  return (hs >>> 0).toString(16);
+}
+window.__abbey = {
+  N, STRIDE, DIM, COMPS, MATS, C, M, state, cam, compBounds, matTotals, SITE_MARKS,
+  cpuCounts, gpuCounts, selfCheck, resetAll, syncUI, focusComp, clearFocus, fitTo,
+  setExplode: v => { state.explode = v; syncUI(); },
+  setClipX: (on, c, flip) => { state.clipX = { on, c: c === undefined ? state.clipX.c : c, flip: !!flip }; syncUI(); },
+  setClipZ: (on, c, flip) => { state.clipZ = { on, c: c === undefined ? state.clipZ.c : c, flip: !!flip }; syncUI(); },
+  toggleMat: i => { state.matVis[i] = !state.matVis[i]; syncUI(); },
+  setMatVis: arr => { state.matVis = arr.slice(); syncUI(); },
+  clearFilter: () => { state.matVis = MATS.map(() => true); syncUI(); },
+  renderNow: () => { render(); updateOverlays(); },
+  frameHash, pick, project,
+  setCam: o => { Object.assign(cam, o); tween = null; userMoved = true; requestRender(); },
+  stateIsHome,
+};
+
+resize();
+fitTo(HOME, -0.78, 0.34, 0);
+syncUI();
+})();
+</script>
+</body>
+</html>
