@@ -1,12 +1,14 @@
 name: cockpit-quotes
 
 # 操盘驾驶舱 · 每日行情自动推送
-# 每个交易日 16:30（北京时间 = UTC 08:30）从股票池拉 A 股收盘价，
+# 主更新：每天 23:00（北京时间 = UTC 15:00）从股票池拉 A 股收盘价，
 # 写 cockpit/quotes.json + quotes.csv，提交后由 EdgeOne Pages 重建 /cockpit/。
+# 另加：交易日 16:30 先跑一次，收盘后尽早刷新；23:00 再兜一次（周末/节假日无新价会自动跳过）。
 # （部署走 EdgeOne Pages，不是 GitHub Pages；push 即触发整站构建。）
 on:
   schedule:
-    - cron: '30 08 * * 1-5'
+    - cron: '0 15 * * *'     # 每天 23:00 北京时间（主更新）
+    - cron: '30 08 * * 1-5'  # 交易日 16:30 北京时间（收盘后先刷新一次）
   workflow_dispatch:
 
 permissions:

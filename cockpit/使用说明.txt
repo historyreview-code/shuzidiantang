@@ -43,10 +43,10 @@
 1. 把 index.html、src/、fetch_quotes.py 上传到仓库的 cockpit/ 目录。
 2. 把 cockpit-quotes.workflow.yml 移到仓库 .github/workflows/quotes.yml。
 3. 开启 Pages（若站点已托管，推送后自动部署到 shuzidiantang.com/cockpit/）。
-4. 此后每个交易日北京时间约16:30，Actions 自动拉收盘价并推送；
+4. 此后每天北京时间 23:00（另加交易日 16:30）Actions 自动拉收盘价并推送；
    打开网页即显示最新行情（顶部绿色"行情YYYY-MM-DD"标记）。
 5. 注意：
    - 公网版只看"行情面"（价格/触发距离/纪律信号）；持仓市值、日志在本机，
      公网页面看不到也不上传。
-   - 9885.HK 药师帮无自动数据源，公网版该标的价格会停留在旧值。
+   - 9885.HK 药师帮无自动数据源，脚本会沿用上一版价格（停留在旧值），需要时在驾驶舱手工改价。
    - 建议 cockpit/ 不进站点导航，链接只自己保存。

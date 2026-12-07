@@ -668,7 +668,7 @@ function renderRegime(){
 let QUOTE_DATE='';
 function renderBanner(){
   $('#asofTag').innerHTML = PUBLIC_REDACTED
-    ? '数据基准 '+DB.asof+' · 行情每交易日 16:30 自动更新'
+    ? '数据基准 '+DB.asof+' · 行情每天 23:00 自动更新'
       + (QUOTE_DATE? ' · <span style="color:var(--mint)">行情'+QUOTE_DATE+'</span>':'')
       + '<span class="pub-note">公开版 · 不含持仓与资金数据</span>'
     : '数据基准 '+DB.asof+' · 行情/持仓每周五更新'
