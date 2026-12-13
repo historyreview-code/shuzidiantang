@@ -23,7 +23,7 @@
  try{localStorage.setItem(KEY+'-src',SRC);}catch{}
  const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(data));}catch{}};
  const validGame=g=>/^[A-Za-z0-9_-]{6,80}$/.test(String(g||''));
- async function send(key,event){if(location.protocol==='file:')return;try{const r=await fetch(base+'/metrics',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(event),signal:AbortSignal.timeout(5000)});if(r.ok){data.events[key]={...event,sent:true};data.events=Object.fromEntries(Object.entries(data.events).slice(-200));save();}}catch{}}
+ async function send(key,event){if(location.protocol==='file:'){data.events[key]={sent:true};data.events=Object.fromEntries(Object.entries(data.events).slice(-200));save();return;}try{const r=await fetch(base+'/metrics',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(event),signal:AbortSignal.timeout(5000)});if(r.ok){data.events[key]={...event,sent:true};data.events=Object.fromEntries(Object.entries(data.events).slice(-200));save();}}catch{}}
  // 只统计完整实战、非分支（与 track 的口径一致），每局只记一次。
  function bumpPersonal(record,info){
   try{
@@ -105,6 +105,11 @@ ${rhythm}${you}`;
   }
  }
  async function refresh(){
+  if(location.protocol==='file:'){
+   const p=data.personal,card=document.querySelector('[data-usage-card]');
+   if(card)card.innerHTML='<div class="usage-title">本机试玩 · 电脑策略 9.0</div><div class="usage-you">今日 '+num(p.todayGames)+' 局 · 累计 '+num(p.games)+' 局 · 胜 '+num(p.wins)+' 局</div>';
+   return;
+  }
   for(const [key,event]of Object.entries(data.events).filter(([,x])=>!x.sent).slice(-3))send(key,event);
   if(statsCache)paint(statsCache);
   if(statsCache&&Date.now()-statsAt<60000)return;

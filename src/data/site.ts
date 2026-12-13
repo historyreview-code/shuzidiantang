@@ -58,10 +58,10 @@ export const works = [
     tags: ['7 分 57 秒', '三维地形', '章节跳转'], status: '影像新作',
   },
   {
-    id: 'guandan', title: '掼蛋大师 2.0', eyebrow: '单机联机 · 复盘重打',
-    href: '/games/guandan/', image: '/games/guandan/cover.svg',
-    summary: '单机和好友联机共用一张牌桌：自由打或升级赛、进贡还贡；可原座/换座重打、控制搭档、四家明牌，对局中随时撤销。',
-    tags: ['单机/联机', '复盘重打', '语音播报'], status: '在线体验',
+    id: 'guandan', title: '掼蛋大师 3.0', eyebrow: '单机陪练 · 好友联机',
+    href: '/games/guandan/', image: '/games/guandan/cover.svg?v=3',
+    summary: '电脑会根据出牌和过牌推测各家牌型，权衡何时争头游、何时留炸护送搭档。手机滑选更顺手，赛后可逐手回看两人的配合。',
+    tags: ['残局配合', '关键手复盘', '手机滑选'], status: '在线体验',
   },
   {
     id: 'don-quixote-podcast',

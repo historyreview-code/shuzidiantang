@@ -20,9 +20,9 @@ import share as S  # noqa: E402
 W, H = S.W, S.H
 OUT = os.path.join(ROOT, "public", "games", "guandan", "og-cover.png")
 
-TITLE = "掼蛋大师 2.0"
-META = "单机陪练 · 好友联机 · AI 复盘重打"
-DESC = "创建房间，把邀请链接发到群里，就能和朋友一起打。"
+TITLE = "掼蛋大师 3.0"
+META = "单机陪练 · 好友联机 · 关键手复盘"
+DESC = "让电脑搭档记牌、留炸，和你一起争双上。"
 FOOT = "shuzidiantang.com/games/guandan"
 
 
@@ -39,7 +39,7 @@ def main():
     lw, lh = S.draw_seal(img, 46, 40, 62)
     draw = ImageDraw.Draw(img)
     brand = S.load_font("cn", 27)
-    draw.text((46 + lw + 18, 40 + lh / 2 - 16), "劳伦斯实验室 · 掼蛋大师",
+    draw.text((46 + lw + 18, 40 + lh / 2 - 16), "数字殿堂 · 掼蛋大师",
               font=brand, fill=S.CYAN)
     en = S.load_font("en", 15)
     draw.text((46 + lw + 18, 40 + lh / 2 + 10), "SHUZIDIANTANG.COM / GAMES / GUANDAN",

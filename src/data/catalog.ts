@@ -163,7 +163,7 @@ export const catalogCount = catalog.reduce((sum, group) => sum + group.items.len
 const pushNote = (item: CatalogItem, note: string): CatalogItem => ({ ...item, note });
 export const featuredItems: CatalogItem[] = [
   pushNote(workItem('tide-atlas'), '手机与电脑同游 · 点地图上的岛友打招呼'),
-  pushNote(workItem('guandan'), '单机/联机 · 复盘重打 · 语音播报'),
+  pushNote(workItem('guandan'), '留炸护搭档，残局争双上 · 关键手复盘'),
   pushNote(workItem('don-quixote-podcast'), '10 分钟双人对谈 · 文稿与章节'),
   pushNote(workItem('droplet'), '92 秒程序化三维短片'),
   {

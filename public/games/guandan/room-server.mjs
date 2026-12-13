@@ -2,9 +2,8 @@
 // 房间状态在内存中；服务端权威判定，手牌按座位过滤下发。AI 可补位。
 import http from 'node:http';
 import {randomUUID} from 'node:crypto';
-import require from 'node:module';
-const G = require.createRequire(import.meta.url)('./engine.cjs');
-const {GuandanTribute} = require.createRequire(import.meta.url)('./tribute.cjs');
+import {createRequire} from 'node:module';
+const G = createRequire(import.meta.url)('./engine.js');
 
 const PORT = Number(process.env.ROOM_PORT || 8890);
 const rooms = new Map();   // code -> room

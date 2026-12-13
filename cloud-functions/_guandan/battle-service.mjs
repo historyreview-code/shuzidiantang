@@ -4,7 +4,7 @@ import {modelGate} from './model-gate.mjs';
 import {ReviewError} from './review-context.mjs';
 import {sha,readBody,sameOrigin,randomId} from './review-service.mjs';
 import {STRATEGY_POLICY,STRATEGY_POLICY_VERSION} from './strategy-policy.mjs';
-export const BATTLE_VERSION='guandan-battle-v7-local';
+export const BATTLE_VERSION='guandan-battle-v9.0-local';
 export const BATTLE_MODEL='MiniMax-M3.1-Flash',BATTLE_ENDPOINT='https://api.minimaxi.com/v1/chat/completions';
 const names=['你','下家','搭档','上家'];
 const describe=m=>m?{type:G.describe(m),cards:m.ids.map(id=>G.name(G.INDEX[id])),assignments:m.assign.map(a=>`${G.name(G.INDEX[a.id])}作为${G.SYMBOLS[a.s]}${G.rankName(a.r)}`)}:{type:'过牌',cards:[],assignments:[]};
@@ -36,20 +36,14 @@ export function parseBattle(text,prepared){
  G.apply(prepared.state,action);
  return {action,...explanation};
 }
-// Local-first: the tuned one-ply policy decides the move. The model no longer chooses
-// among candidates (measured counterfactual: model re-choices were 5 worse / 1 better / 4 tie
-// on 18 sampled decisions, mean -0.72 team points). Commentary stays in the review flow.
+// 练习局和接口共用最终决策，不能直接用候选评分第一名跳过残局与配合规则。
 export function decideLocally(prepared){
- const top=G.analyse(G.observe(prepared.state,prepared.state.turn))[0];
- const action=top&&top.move?{seat:prepared.state.turn,kind:'play',move:top.move}:{seat:prepared.state.turn,kind:'pass'};
- return {action,source:'rules',model:'本地策略 '+G.STRATEGY_VERSION,
-  reason:(top&&top.reasons?top.reasons.slice(0,2).join(''):'按本地策略选择最优合法动作。').slice(0,150),
-  teamwork:(top&&top.strategy&&top.strategy.teamPlan)||'依据搭档张数、控牌位置和公开行动配合。',
-  nextPlan:(top&&top.strategy&&top.strategy.nextPlan)||'根据下一轮公开行动调整。'};
+ const {action,rule,reason,row}=G.decide(G.observe(prepared.state));
+ return {action,rule,source:'rules',model:'本地策略 '+G.STRATEGY_VERSION,reason:reason.slice(0,150),
+  teamwork:rule==='finish'?'先锁定名次，本轮无人再压时搭档可借风。':row.strategy.teamPlan,
+  nextPlan:rule==='finish'?'本席已出完。':row.strategy.nextPlan};
 }
 export async function callBattle(prepared,env,fetcher=fetch){
- const forced=prepared.candidates.find(x=>x.finish)||(prepared.candidates.length===1?prepared.candidates[0]:null);
- if(forced){const action=forced.move?{seat:prepared.state.turn,kind:'play',move:forced.move}:{seat:prepared.state.turn,kind:'pass'};return {action,source:'rules',model:'规则确定',reason:forced.finish?'已有可直接出完的合法牌型，兑现当前名次。':'当前只有这一项合法选择。',teamwork:'团队结果按实际走完顺序计算。',nextPlan:'继续根据公开行动与搭档张数调整。'};}
  return decideLocally(prepared);
 }
 export async function handleBattle(request,env,{repository,fetcher=fetch}={}){

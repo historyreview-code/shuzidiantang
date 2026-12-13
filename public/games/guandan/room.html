@@ -1,5 +1,5 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>好友联机 · 掼蛋大师 2.0</title>
+<title>好友联机 · 掼蛋大师 3.0</title>
 <style>
 :root{--bg:#0b1020;--card:#182238;--line:#2b3a55;--gold:#e8c66a;--text:#e9eefb}
 *{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,-apple-system,"PingFang SC",sans-serif;background:var(--bg);color:var(--text)}
@@ -19,7 +19,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .trick{display:flex;gap:4px;margin:8px 0}.log{font-size:13px;color:#9fb0cf;max-height:120px;overflow:auto}
 .code{font:700 20px monospace;letter-spacing:2px;color:var(--gold)}
 </style></head><body><div class="wrap">
-<h1>好友联机 · 掼蛋</h1>
+<h1>好友联机 · 掼蛋大师 3.0</h1>
 <div id="lobby" class="panel">
   <div class="row"><input id="name" placeholder="你的昵称" value="玩家"><button class="primary" id="create">创建房间</button></div>
   <div class="row" style="margin-top:8px"><input id="code" placeholder="6 位房间码"><button id="join">加入房间</button></div>
@@ -36,7 +36,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
   </div>
   <div class="log" id="log"></div>
 </div>
-<script src="engine.js"></script>
+<script src="engine.js?v=2026121303"></script>
 <script>
 const API = new URLSearchParams(location.search).get('api') || localStorage.getItem('roomApi') || (location.protocol === 'file:' ? 'http://127.0.0.1:8890' : location.origin);
 const $ = s => document.querySelector(s);
