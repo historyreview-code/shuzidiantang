@@ -300,3 +300,13 @@ body:before{opacity:.14}.topbar{border:0}.brandmark{background:linear-gradient(1
 
 .release-notes p{margin:8px 0;font-size:14px;line-height:1.65;color:#c7d6e4}
 .release-notes b{color:#e8d49e}
+
+.timeline .retry-trigger,.replay-dock .retry-trigger{min-height:41px;white-space:nowrap;padding-inline:12px;font-size:14px}
+.timeline .panel-header{gap:8px;flex-wrap:wrap}
+.practice-view .replay-dock .retry-trigger{flex-basis:100%;color:#102f30;background:#9defd9}
+@media(max-width:600px){
+ .timeline .panel-header .retry-trigger{flex:1 1 auto}
+ .timeline-controls input{min-width:45px}
+ .timeline-controls .position{min-width:48px}
+ .practice-view .play-dock.replay-dock>.button:not(.retry-trigger){flex:1 1 auto;min-height:38px}
+}

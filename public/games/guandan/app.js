@@ -163,7 +163,7 @@
     return (s.trick.seat===2?'搭档当前最大 · ':'需压过 ')+G.describe(s.trick.move);
   }
   function actionDockHTML(s,moves){
-    if(review)return `<div class="play-dock replay-dock">${progActive()?'<button class="button primary" data-action="nextRound">继续升级赛</button>':''}<button class="button" data-action="rotateSeat">换座重打</button><button class="button" data-action="branch" ${branchStep()<0?'disabled':''}>原位重试</button><button class="button" data-action="reveal">${showAll?'收起全牌':'查看全牌'}</button></div>`;
+    if(review)return `<div class="play-dock replay-dock">${retryButton()}${progActive()?'<button class="button primary" data-action="nextRound">继续升级赛</button>':''}<button class="button" data-action="rotateSeat">换座重打</button><button class="button" data-action="branch" ${branchStep()<0?'disabled':''}>原位重试</button><button class="button" data-action="reveal">${showAll?'收起全牌':'查看全牌'}</button></div>`;
     if(s.over)return '<div class="play-dock">'+(progActive()?'<button class="button primary" data-action="nextRoundGo">继续升级</button>':'')+'<button class="button" data-action="freeDeal">自由打牌</button><button class="button" data-action="reviewStart">复盘本局</button><button class="button" data-action="rotateSeat">换座</button><button class="button ghost" data-action="exitHand">退出</button></div>';
     if(arrangeMode||dealWaiting){
       const order=displayedOrder(),picked=order.filter(id=>arrangeSelected.includes(id));
@@ -255,12 +255,22 @@
         '<p>本席后续出牌</p><div class="tempo-links">'+(future.slice(0,5).join('')||'此后没有再出牌')+'</div>':'';
       detail=`<div class="tempo-detail"><b>${seats[a.seat]} · 当时的打算</b><p>${esc(d.reason||'')}</p>
         ${d.nextPlan?`<p>${esc(d.nextPlan)}</p>`:''}
-        <div class="tempo-links">${jump(cursor-1,'看出牌前')}${link}${use}</div>${route}${other}</div>`;
+        <div class="tempo-links">${retryButton()}${jump(cursor-1,'看出牌前')}${link}${use}</div>${route}${other}</div>`;
     }
     return `<section class="tempo-review"><b>关键手回看</b><span> · 选一手，看后来谁拿到牌权</span>
       <div class="tempo-links">${points.map(i=>jump(i,'第 '+i+' 步 '+labels[actions[i-1].decision.rule])).join('')}</div>${detail}</section>`;
   }
-  function timelineHTML(){return `<section class="panel timeline"><div class="panel-header"><h2>行动时间线 <span class="subtle">${record.events.length} 步已记录</span></h2><button class="button small ghost" data-action="reviewStart">进入复盘</button></div><div class="timeline-controls"><button class="button small" data-action="prev" ${cursor===0?'disabled':''}>← 上一步</button><input aria-label="回放进度" id="timeline-range" type="range" min="0" max="${Math.max(1,record.events.length)}" value="${cursor}" ${!record.events.length?'disabled':''}><span class="position">${cursor} / ${record.events.length}</span><button class="button small" data-action="next" ${cursor===record.events.length?'disabled':''}>下一步 →</button></div>${tempoReview()}${readPanel()}<div class="event-list">${record.events.length?record.events.map((a,i)=>`<button class="event-row ${cursor===i+1?'active':''} ${a.seat===0?'hero':''}" data-action="goto" data-step="${i+1}"><span class="event-no">${String(i+1).padStart(2,'0')}</span><b>${seats[a.seat]}</b><span class="event-text">${a.kind==='pass'?'过牌':G.describe(a.move)}</span><span class="event-cards">${a.kind==='play'?G.displayIds(a.move,current().level).map(id=>G.name(G.INDEX[id])).join(' '):''}</span>${a.seat===0?`<span class="tag">${originLabel(a,i)}</span>`:''}</button>`).join(''):'<div class="empty">出第一手牌，时间线就从这里开始。</div>'}</div></section>`;}
+  function retryButton(){
+    const step=Math.max(0,cursor-1),a=record.events[step];
+    if(!a)return '';
+    return `<button class="button primary retry-trigger" data-action="retryMove" data-step="${step}">改打第 ${step+1} 手 · ${seats[a.seat]}</button>`;
+  }
+  function retryMove(step){
+    if(!review||!record.events[step])return;
+    stop();narrator.cancel();battle.cancel();ai.stopReading();
+    GuandanRetry.open({states,events:record.events,step,hero:0});
+  }
+  function timelineHTML(){return `<section class="panel timeline"><div class="panel-header"><h2>行动时间线 <span class="subtle">${record.events.length} 步已记录</span></h2>${retryButton()}</div><div class="timeline-controls"><button class="button small" data-action="prev" ${cursor===0?'disabled':''}>← 上一步</button><input aria-label="回放进度" id="timeline-range" type="range" min="0" max="${Math.max(1,record.events.length)}" value="${cursor}" ${!record.events.length?'disabled':''}><span class="position">${cursor} / ${record.events.length}</span><button class="button small" data-action="next" ${cursor===record.events.length?'disabled':''}>下一步 →</button></div>${tempoReview()}${readPanel()}<div class="event-list">${record.events.length?record.events.map((a,i)=>`<button class="event-row ${cursor===i+1?'active':''} ${a.seat===0?'hero':''}" data-action="goto" data-step="${i+1}"><span class="event-no">${String(i+1).padStart(2,'0')}</span><b>${seats[a.seat]}</b><span class="event-text">${a.kind==='pass'?'过牌':G.describe(a.move)}</span><span class="event-cards">${a.kind==='play'?G.displayIds(a.move,current().level).map(id=>G.name(G.INDEX[id])).join(' '):''}</span>${a.seat===0?`<span class="tag">${originLabel(a,i)}</span>`:''}</button>`).join(''):'<div class="empty">出第一手牌，时间线就从这里开始。</div>'}</div></section>`;}
   function speechHTML(){const v=narrator.snapshot();return `<section class="speech-panel" aria-label="自动语音播报"><span class="signal-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="speech-caption">${esc(!v.enabled?v.status:(v.text||'语音已就绪 · 首次点击后自动播报'))}</span><span class="speech-status">${v.busy?(v.status==='正在播报…'?'LIVE':'WAIT'):v.enabled?'AUTO':'MUTE'}</span></section>`;}
   function updateSpeechUI(){const v=narrator.snapshot();if($('.speech-status'))$('.speech-status').textContent=v.busy?(v.status==='正在播报…'?'LIVE':'WAIT'):v.enabled?'AUTO':'MUTE';if($('.speech-caption'))$('.speech-caption').textContent=!v.enabled?v.status:(v.text||'语音已就绪 · 首次点击后自动播报');const checkbox=$('#speech-enabled');if(checkbox)checkbox.checked=v.enabled;}
   function announcement(){return cursor>0?S.actionText(record.events[cursor-1],current(),review):(review?'初始局面。':'')+S.turnText(current());}
@@ -419,11 +429,11 @@
       <button class="menu-card" data-action="new"><b>单人练习</b><span>与三位电脑玩家对局，可随时复盘</span></button>
       <button class="menu-card gold" data-action="multiplayer"><b>好友联机</b><span>${location.protocol==='file:'?'前往线上好友房，沿用线上版本':'创建房间，把邀请链接发到牌友群，点开就能进'}</span></button>
       <button class="menu-card" data-action="share"><b>分享给朋友</b><span>复制游戏链接，发到朋友圈或群里</span></button>
-      <button class="menu-card" data-action="reviewStart"><b>复盘</b><span>查看关键手和搭档后续出牌，也能换座重打</span></button>
+      <button class="menu-card" data-action="reviewStart"><b>复盘</b><span>点选任意一手改打，对比不同出牌次序</span></button>
     </div>
     <details class="secondary-details release-notes"><summary>3.0 有哪些改进？</summary>
       <p><b>记牌与配合</b>　电脑根据已出牌、过牌和余张推测王、对子和炸弹的分布，比较先走、让搭档接牌和留炸反压的机会。</p>
-      <p><b>残局与复盘</b>　搭档拿到头游后，电脑会推演怎样抢二游。打完一局，点开关键手就能追看两人的出牌顺序。</p>
+      <p><b>残局与复盘</b>　搭档拿到头游后，电脑会推演怎样抢二游。打完一局，可以点选任意一步改打。试试先留炸、换牌型，或逐家手动选择，再和原局比较。</p>
       <p><b>手机操作</b>　滑动选牌时可以退回修正。可选无牌自动过牌，有炸弹能接时仍由你决定。</p>
     </details>
     <div class="usage-card" data-usage-card><p class="subtle">正在读取牌桌数据…</p></div>
@@ -623,6 +633,7 @@
     case 'exitConfirm':exitConfirm();break;
     case 'takePartnerOn':takePartner=true;db.takePartner=true;stop();save();selected=[];declarationKey='';render();toast('已接管搭档：轮到搭档时由你出牌，不会超时自动出牌');break;
     case 'takePartnerOff':takePartner=false;db.takePartner=false;save();selected=[];declarationKey='';render();toast('已交还搭档：电脑继续负责搭档');break;
+    case 'retryMove':retryMove(+b.dataset.step);break;
     case 'branch':branch(branchStep());break;
     case 'rotateSeat':rotateModal();break;
     case 'confirmRotate':startRotated(b.dataset.from);break;
