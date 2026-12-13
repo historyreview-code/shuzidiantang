@@ -2,7 +2,12 @@ import './speech-runtime.js';
 import {sha,limits,sameOrigin,randomId,readBody} from './review-service.mjs';
 import {ReviewError} from './review-context.mjs';
 const S=globalThis.GuandanSpeech;
-export const VOICE='Chinese (Mandarin)_Reliable_Executive',VOICE_NAME='沉稳高管',SPEECH_MODEL='speech-2.8-hd';
+const presets=Object.freeze({
+ m:{id:'Chinese (Mandarin)_Gentle_Youth',label:'男声',tag:'Gentle-Youth'},
+ f:{id:'Chinese (Mandarin)_News_Anchor',label:'女声',tag:'News-Anchor'}
+});
+export const VOICE=presets.m.id,VOICE_NAME=presets.m.label,SPEECH_MODEL='speech-2.8-hd';
+const settings={speed:1.02,vol:1,pitch:0,emotion:'neutral'};
 const sentences=new Set(['进入复盘','初始局面','语音播报已开启']);
 for(let level=2;level<=14;level++)sentences.add('开始练习，打'+S.rank(level));
 for(const seat of ['你','下家','搭档','上家','电脑代你']){
@@ -21,10 +26,10 @@ export function tableText(value){
  return value;
 }
 const json=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
-const audio=(body,cached)=>new Response(body,{headers:{'Content-Type':'audio/mpeg','Cache-Control':'private, max-age=86400','X-Voice-Name':'Reliable-Executive','X-Audio-Cache':cached?'hit':'miss','X-Content-Type-Options':'nosniff'}});
-export async function synthesize(text,env,fetcher=fetch){
+const audio=(body,cached,preset)=>new Response(body,{headers:{'Content-Type':'audio/mpeg','Cache-Control':'private, max-age=86400','X-Voice-Name':preset.tag,'X-Audio-Cache':cached?'hit':'miss','X-Content-Type-Options':'nosniff'}});
+export async function synthesize(text,env,fetcher=fetch,preset=presets.m){
  let response;
- try{response=await fetcher('https://api.minimax.cn/v1/t2a_v2',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${env.MINIMAX_API_KEY}`},body:JSON.stringify({model:SPEECH_MODEL,text,stream:false,language_boost:'Chinese',voice_setting:{voice_id:VOICE,speed:0.96,vol:1,pitch:0},audio_setting:{sample_rate:32000,bitrate:128000,format:'mp3',channel:1},output_format:'hex'}),signal:AbortSignal.timeout(60000)});}catch{throw new ReviewError('MiniMax 语音连接超时，请稍后再试。',502);}
+ try{response=await fetcher('https://api.minimax.cn/v1/t2a_v2',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${env.MINIMAX_API_KEY}`},body:JSON.stringify({model:SPEECH_MODEL,text,stream:false,language_boost:'Chinese',voice_setting:{voice_id:preset.id,...settings},audio_setting:{sample_rate:32000,bitrate:128000,format:'mp3',channel:1},output_format:'hex'}),signal:AbortSignal.timeout(60000)});}catch{throw new ReviewError('MiniMax 语音连接超时，请稍后再试。',502);}
  if(!response.ok)throw new ReviewError('MiniMax 语音暂不可用，请稍后再试。',502);
  let data;try{data=await response.json();}catch{throw new ReviewError('语音服务返回异常。',502);}
  const hex=data.data?.audio;
@@ -33,28 +38,31 @@ export async function synthesize(text,env,fetcher=fetch){
 }
 export async function handleSpeech(request,env,{repository,bucket=env.BUCKET,fetcher=fetch}={}){
  try{
-  if(request.method==='GET')return json({configured:!!env.MINIMAX_API_KEY&&!!bucket&&!!repository,voice:VOICE_NAME,model:SPEECH_MODEL});
+  if(request.method==='GET')return json({configured:!!env.MINIMAX_API_KEY&&!!bucket&&!!repository,voice:VOICE_NAME,voices:{m:presets.m.label,f:presets.f.label},model:SPEECH_MODEL});
   if(request.method!=='POST')return json({error:'不支持此方法。'},405);
   if(!sameOrigin(request,env))throw new ReviewError('请从本站播放语音。',403);
   if(!request.headers.get('content-type')?.startsWith('application/json'))throw new ReviewError('需要 JSON 请求。',415);
   if(!env.MINIMAX_API_KEY||!bucket||!repository)throw new ReviewError('MiniMax 语音尚未就绪。',503);
   const input=await readBody(request,4096);
+  const voice=input?.voice===undefined?'m':input.voice;
+  if(voice!=='m'&&voice!=='f')throw new ReviewError('请选择男声或女声。');
+  const preset=presets[voice];
   let text;
   if(input.kind==='review'){
    if(!/^[a-f0-9]{64}$/.test(input.reference||''))throw new ReviewError('点评编号无效。');
    const saved=await repository.get(input.reference);if(saved?.status!=='done')throw new ReviewError('请先生成点评，再播放解读。',404);
    text=JSON.parse(saved.payload).spokenSummary;if(typeof text!=='string'||!text.length||text.length>600)throw new ReviewError('这份点评没有语音稿，请重新生成。',404);
   }else if(input.kind==='table')text=tableText(input.text);else throw new ReviewError('未知播报类型。');
-  const key=await sha(`voice-v1:${SPEECH_MODEL}:${VOICE}:${text}`),objectKey='voice/'+key+'.mp3';
-  const cached=await bucket.get(objectKey);if(cached)return audio(cached.body,true);
+  const key=await sha(JSON.stringify(['voice-v2',SPEECH_MODEL,preset.id,settings,text])),objectKey='voice/'+key+'.mp3';
+  const cached=await bucket.get(objectKey);if(cached)return audio(cached.body,true,preset);
   const now=Date.now(),day=new Date(now+8*3600000).toISOString().slice(0,10),nonce=randomId();
   const visitor=await sha(`${env.MINIMAX_API_KEY}:speech:${day}:${request.headers.get('cf-connecting-ip')||'unknown'}`);
   const isReview=input.kind==='review',cost=isReview?1:text.length,cap=env.AI_UNLIMITED==='true'?null:isReview?limits(env):{daily:20000,visitor:5000};
   const claim=await repository.reserve({key:'voice:'+key,day,visitor,nonce,now,cap,cost,scope:isReview?'voice-review':'voice-table'});
-  if(claim==='cached'){const done=await bucket.get(objectKey);if(done)return audio(done.body,true);throw new ReviewError('语音缓存暂不可用。',503);}
+  if(claim==='cached'){const done=await bucket.get(objectKey);if(done)return audio(done.body,true,preset);throw new ReviewError('语音缓存暂不可用。',503);}
   if(claim==='pending')throw new ReviewError('这段语音正在准备，稍后重播即可。',409);
   if(claim!=='reserved')throw new ReviewError('今日新语音体验量已用完，已有语音仍可播放。',429);
-  try{const mp3=await synthesize(text,env,fetcher);await bucket.put(objectKey,mp3,{httpMetadata:{contentType:'audio/mpeg'}});await repository.complete('voice:'+key,nonce,{audioKey:objectKey});return audio(mp3,false);}
+  try{const mp3=await synthesize(text,env,fetcher,preset);await bucket.put(objectKey,mp3,{httpMetadata:{contentType:'audio/mpeg'}});await repository.complete('voice:'+key,nonce,{audioKey:objectKey});return audio(mp3,false,preset);}
   catch(error){await repository.fail('voice:'+key,nonce);throw error;}
  }catch(error){return json({error:error instanceof ReviewError?error.message:'语音服务暂不可用。'},error instanceof ReviewError?error.status:503);}
 }

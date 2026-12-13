@@ -9,7 +9,6 @@
     document.head.appendChild(st);
   })();
   function celebrateWin(){ if(document.querySelector('.gd-win'))return; const wrap=document.createElement('div');wrap.className='gd-win';const banner=document.createElement('div');banner.className='banner';banner.textContent='胜利';wrap.appendChild(banner);const colors=['#e6c979','#7fd1a5','#71b7ff','#ff9f7a','#f4f0c8'];for(let i=0;i<80;i++){const p=document.createElement('i');p.style.left=Math.random()*100+'vw';p.style.background=colors[i%colors.length];p.style.animationDuration=(1.6+Math.random()*1.6)+'s';p.style.animationDelay=(Math.random()*0.5)+'s';wrap.appendChild(p);}document.body.appendChild(wrap);setTimeout(()=>wrap.remove(),4200); }
-  (function welcome(){ if(location.protocol==='file:'||localStorage.getItem('gdWelcomed3')==='1')return; const play=()=>{if(db.speechEnabled===false||db.keyVoice)return;try{const a=new Audio('/games/guandan/voice/welcome.mp3');a.volume=.9;a.play().then(()=>{localStorage.setItem('gdWelcomed3','1');}).catch(()=>{});}catch(e){}}; const once=()=>{play();document.removeEventListener('pointerdown',once);document.removeEventListener('keydown',once);}; document.addEventListener('pointerdown',once,{once:true}); document.addEventListener('keydown',once,{once:true}); })();
   const seats=['你','下家','搭档','上家'];
   let db={current:null,records:[],attempts:[],reviewed:[]},storageOK=true;
   try{const data=JSON.parse(localStorage.getItem(KEY)||'null');if(data&&typeof data==='object')db={...db,...data,records:Array.isArray(data.records)?data.records:[],attempts:Array.isArray(data.attempts)?data.attempts:[],reviewed:Array.isArray(data.reviewed)?data.reviewed:[]};}catch{storageOK=false;}
@@ -421,16 +420,19 @@
   }
   function exportRecord(r){const blob=new Blob([JSON.stringify(r,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`掼蛋牌谱-${r.start.seed}-${r.id}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('牌谱已导出，可在此程序中重新导入。');}
   function openModal(content){stop();ai.stopReading();narrator.cancel();$('#modal-root').innerHTML=`<div class="modal-shade"><div class="modal" role="dialog" aria-modal="true"><button class="modal-x" data-action="closeModal" aria-label="关闭">×</button>${content}</div></div>`;$('#modal-root button, #modal-root input')?.focus();}
-  function closeModal(){ai.stopReading();narrator.cancel();$('#modal-root').innerHTML='';if(view==='practice'&&!paused)announce(announcement());schedule();}
+  function closeModal(){window.GuandanLook.stopSample();ai.stopReading();narrator.cancel();$('#modal-root').innerHTML='';if(view==='practice'&&!paused)announce(announcement());schedule();}
+  document.addEventListener('gd-voice-change',()=>{narrator.cancel();ai.stopReading()});
+  document.addEventListener('gd-voice-preview',()=>{narrator.cancel();ai.stopReading()});
   function settingsModal(){
     const v=narrator.snapshot();
-    openModal(`<div class="eyebrow">MAIN MENU</div><h2>掼蛋大师 3.0</h2><p class="subtle">电脑搭档会看各家余牌，判断何时自己抢头游，何时留炸帮你接回牌权。</p>
+    openModal(`<div class="eyebrow"><span class="gd-normal-title">MAIN MENU</span><span class="gd-holiday-title">圣诞快乐</span></div><h2>掼蛋大师 3.0</h2><p class="subtle">电脑搭档会看各家余牌，判断何时自己抢头游，何时留炸帮你接回牌权。</p>
     <div class="menu-cards">
       <button class="menu-card" data-action="new"><b>单人练习</b><span>与三位电脑玩家对局，可随时复盘</span></button>
       <button class="menu-card gold" data-action="multiplayer"><b>好友联机</b><span>${location.protocol==='file:'?'前往线上好友房，沿用线上版本':'创建房间，把邀请链接发到牌友群，点开就能进'}</span></button>
       <button class="menu-card" data-action="share"><b>分享给朋友</b><span>复制游戏链接，发到朋友圈或群里</span></button>
       <button class="menu-card" data-action="reviewStart"><b>复盘</b><span>点选任意一手改打，对比不同出牌次序</span></button>
     </div>
+    ${window.GuandanLook.options()}
     <details class="secondary-details release-notes"><summary>3.0 有哪些改进？</summary>
       <p><b>记牌与配合</b>　电脑根据已出牌、过牌和余张推测王、对子和炸弹的分布，比较先走、让搭档接牌和留炸反压的机会。</p>
       <p><b>残局与复盘</b>　搭档拿到头游后，电脑会推演怎样抢二游。打完一局，可以点选任意一步改打。试试先留炸、换牌型，或逐家手动选择，再和原局比较。</p>
@@ -664,7 +666,11 @@
   document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('#modal-root').children.length)closeModal();else{selected=[];arrangeSelected=[];render();}}if($('#modal-root').children.length)return;if(['INPUT','SELECT','TEXTAREA','BUTTON'].includes(document.activeElement?.tagName))return;if(view==='practice'&&review&&e.key==='ArrowLeft'){e.preventDefault();goto(cursor-1);}if(view==='practice'&&review&&e.key==='ArrowRight'){e.preventDefault();goto(cursor+1);}if(view==='practice'&&myTurn()&&e.key==='Enter'){e.preventDefault();doPlay();}});
   setInterval(()=>{syncTurnClock();updateBattleStatus();},250);
   document.addEventListener('visibilitychange',()=>{if(document.hidden){stop();ai.stopReading();narrator.cancel();}else schedule();});
-  function unlockSpeech(){if(speechUnlocked)return;speechUnlocked=true;narrator.unlock?.();ai.unlockSpeech();if(narrator.snapshot().enabled)announce(S.turnText(current()));document.removeEventListener('pointerdown',unlockSpeech,true);document.removeEventListener('click',unlockSpeech,true);document.removeEventListener('keydown',unlockSpeech,true);}
+  function unlockSpeech(){if(speechUnlocked)return;speechUnlocked=true;narrator.unlock?.();ai.unlockSpeech();if(narrator.snapshot().enabled){
+    const welcome=location.protocol!=='file:'&&!db.keyVoice&&localStorage.getItem('gdWelcomed3')!=='1';
+    if(welcome){narrator.say('欢迎来到掼蛋大师。',{kind:'welcome'});localStorage.setItem('gdWelcomed3','1')}
+    else announce(S.turnText(current()));
+  }document.removeEventListener('pointerdown',unlockSpeech,true);document.removeEventListener('click',unlockSpeech,true);document.removeEventListener('keydown',unlockSpeech,true);}
   document.addEventListener('pointerdown',unlockSpeech,true);
   document.addEventListener('click',unlockSpeech,true);
   document.addEventListener('keydown',unlockSpeech,true);

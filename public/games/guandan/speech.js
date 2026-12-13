@@ -68,7 +68,9 @@
       try{
         utterance=new Utterance(text);utterance.lang='zh-CN';utterance.rate=rate;utterance.volume=1;
         const voices=synth.getVoices().filter(v=>/^zh(?:-|_|$)/i.test(v.lang));
-        const priority=v=>(/^zh[-_]CN$/i.test(v.lang)?4:0)+(v.localService?2:0)+(v.default?1:0);
+        const female=env.GuandanLook?.voice==='f';
+        const match=female?/Tingting|Ting-Ting|Xiaoxiao|Xiaoyi|Huihui|婷婷|晓晓|晓伊|女声/i:/Yunxi|Yunyang|Yunjian|Kangkang|Li-mu|Li Mu|Eddy|云希|云扬|云健|男声/i;
+        const priority=v=>(/^zh[-_]CN$/i.test(v.lang)?8:0)+(match.test(v.name)?4:0)+(v.localService?2:0)+(v.default?1:0);
         voices.sort((a,b)=>priority(b)-priority(a));if(voices[0]){utterance.voice=voices[0];utterance.lang=voices[0].lang;}
         utterance.onstart=()=>{if(ticket!==serial)return;clear(watchdog);status='正在播报…';emit();watchdog=later(()=>finish('playback-timeout'),Math.max(10000,Math.min(45000,text.length*600/rate+5000)));};
         utterance.onend=()=>finish(false);utterance.onerror=e=>finish(e?.error||'speech-error');

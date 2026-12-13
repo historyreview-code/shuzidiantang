@@ -234,7 +234,7 @@ body:before{opacity:.14}.topbar{border:0}.brandmark{background:linear-gradient(1
   .game-panel .play-dock{padding-top:3px;gap:3px}
   .game-panel .play-buttons>.button,.game-panel .play-dock.arranging>.button{min-height:43px}
 }
-@media(min-width:601px) and (max-width:920px) and (orientation:landscape) and (max-height:540px){
+@media(min-width:540px) and (max-width:920px) and (orientation:landscape) and (max-height:540px){
   .shell.practice-view{padding:0 10px}
   .practice-view .topbar{height:42px;padding:3px 0}
   .practice-view .brand b{font-size:16px}
@@ -309,4 +309,25 @@ body:before{opacity:.14}.topbar{border:0}.brandmark{background:linear-gradient(1
  .timeline-controls input{min-width:45px}
  .timeline-controls .position{min-width:48px}
  .practice-view .play-dock.replay-dock>.button:not(.retry-trigger){flex:1 1 auto;min-height:38px}
+}
+
+/* Short phone screens in landscape. Leave the whole hand and actions in reach. */
+@media (min-width:540px) and (max-width:920px) and (orientation:landscape) and (max-height:365px){
+  .shell.practice-view .topbar{min-height:40px;height:40px;padding:2px 0}
+  .shell.practice-view{padding-inline:7px}
+  .practice-view .game-panel{gap:2px 8px}
+  .game-panel .table-status{min-height:21px;padding:0 2px;font-size:11px}
+  .game-panel .table-status>b{font-size:15px}
+  .game-panel .felt{grid-template-columns:40px minmax(0,1fr) 40px;grid-template-rows:auto minmax(70px,1fr) auto;min-height:190px}
+  .game-panel .felt .seat .count b{font-size:15px}
+  .game-panel .felt .seat:is(.north,.south){column-gap:4px}
+  .game-panel .table-empty :is(p,b){font-size:12px}
+  .game-panel .hand-order-toolbar{min-height:28px}
+  .game-panel .hand-order-toolbar :is(select,button){min-height:28px;height:28px;padding-block:2px}
+  .game-panel .flat-hand.full{row-gap:5px;padding:4px 0}
+  .game-panel .flat-hand .hand-card-unit .card{height:clamp(37px,calc((100dvh - 204px)/3),45px)}
+  .game-panel .flat-hand .hand-card-unit .card :is(.rank,.suit){font-size:15px}
+  .game-panel .play-dock{gap:3px;padding:2px 0}
+  .game-panel .play-dock .declaration{min-height:18px;font-size:12px}
+  .game-panel .play-buttons>.button,.game-panel .play-dock.arranging>.button{min-height:36px;padding:5px 7px}
 }
