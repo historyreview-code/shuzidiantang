@@ -30,22 +30,45 @@ function pixelsCanvas(canvas,pixels,grid=false,cursor=null){
   if(grid){ctx.strokeStyle='rgba(45,58,56,.12)';ctx.lineWidth=1;ctx.beginPath();for(let i=1;i<artSize;i++){ctx.moveTo(i*s,0);ctx.lineTo(i*s,canvas.height);ctx.moveTo(0,i*s);ctx.lineTo(canvas.width,i*s);}ctx.stroke();}
   if(cursor!==null){ctx.strokeStyle='#172e43';ctx.lineWidth=3;ctx.strokeRect(cursor%artSize*s+2,Math.floor(cursor/artSize)*s+2,s-4,s-4);}
 }
-export function openStudio(ctx){
+export function openStudio(ctx,resume){
   let kind='poem',ink=2,cursor=0,undo=[],beatPage=0;
   const drafts={poem:{text:''},music:{steps:Array(beats).fill(-1),tempo:96,voice:'bell'},art:{pixels:Array(artSize*artSize).fill('0')}};
   const titles={poem:'',music:'',art:''};
-  let author=ctx.name();
+  const clean=structuredClone(drafts);
+  const saved=ctx.local.list().filter(d=>d.volume===ctx.volume&&d.tile===ctx.tile);
+  const revisions={};
+  for(const d of saved){
+    if(d.kind==='poem'?typeof d.data.text!=='string':d.kind==='music'?!Array.isArray(d.data.steps)||d.data.steps.length!==beats:!Array.isArray(d.data.pixels)||d.data.pixels.length!==artSize*artSize)continue;
+    drafts[d.kind]=d.data;titles[d.kind]=d.title;revisions[d.kind]=d.revision;
+  }
+  kind=resume||saved[0]?.kind||kind;
+  let author=ctx.askName()&&saved[0]?.author||ctx.name();
+  const ref=()=>({volume:ctx.volume,tile:ctx.tile,kind});
+  function save(){
+    const revision=ctx.randomHex();
+    const ok=ctx.local.save({...ref(),revision,title:titles[kind],author,data:drafts[kind]});
+    if(ok)revisions[kind]=revision;
+    $('draft-info').textContent=ok?'已暂存到本机':'暂存失败，关闭前请保留副本';
+    $('discard').hidden=false;
+  }
   function render(){
     stopMusic();const data=drafts[kind];
     ctx.open('海图卷 '+ctx.volume+' · '+ctx.tile,'<h2>群岛创作室</h2><div class="mode-tabs">'+Object.entries(disciplines).map(([k,v])=>'<button type="button" data-mode="'+k+'" aria-pressed="'+(kind===k)+'">'+v+'</button>').join('')+'</div>'+
+      '<div class="draft-line"><small id="draft-info">'+(revisions[kind]?'已恢复本机草稿':'仅在本机暂存')+'</small><button class="quiet" id="discard" '+(revisions[kind]?'':'hidden')+'>丢弃草稿</button></div>'+
       '<form id="work-form"><label for="work-title">作品名</label><input id="work-title" required placeholder="给作品起个名字" value="'+esc(titles[kind])+'"><div id="work-editor"></div>'+ctx.askName()+
       '<p>每天首件诗、曲、画各得 6 金币。发表后可在「我的收藏」中挂牌。</p><div role="alert" id="work-error" class="error"></div><button class="primary">发表'+disciplines[kind]+'</button></form>');
-    const editor=$('work-editor'),err=$('work-error');$('work-title').oninput=e=>{titles[kind]=e.target.value;};
-    if($('nickname')){$('nickname').value=author;$('nickname').oninput=e=>{author=e.target.value;};}
+    $('discard').onclick=()=>{
+      if(!confirm('要丢弃此处的'+disciplines[kind]+'草稿吗？'))return;
+      if(!ctx.local.clear(ref(),revisions[kind])){$('draft-info').textContent='草稿已变化，请重新打开';return;}
+      delete revisions[kind];titles[kind]='';drafts[kind]=structuredClone(clean[kind]);
+      if(kind==='art')undo=[];render();
+    };
+    const editor=$('work-editor'),err=$('work-error');$('work-title').oninput=e=>{titles[kind]=e.target.value;save();};
+    if($('nickname')){$('nickname').value=author;$('nickname').oninput=e=>{author=e.target.value;save();};}
     for(const b of $('modal-body').querySelectorAll('[data-mode]'))b.onclick=()=>{kind=b.dataset.mode;render();};
     if(kind==='poem'){
       editor.innerHTML='<label for="poem-text">诗文</label><textarea id="poem-text" rows="5" placeholder="写一首留给下一位过客的诗，最多 120 字。" required></textarea>';
-      $('poem-text').value=data.text;$('poem-text').oninput=e=>{data.text=e.target.value;};
+      $('poem-text').value=data.text;$('poem-text').oninput=e=>{data.text=e.target.value;save();};
     }else if(kind==='music'){
       editor.innerHTML='<label>十二拍旋律</label><div class="beat-pages mode-tabs"><button type="button" data-page="0">第 1–6 拍</button><button type="button" data-page="1">第 7–12 拍</button></div><div class="piano-grid" id="piano"></div><div class="score-settings"><label>音色 <select id="voice">'+Object.entries(voices).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select></label><label>速度 <select id="tempo">'+[72,96,120].map(x=>'<option>'+x+'</option>').join('')+'</select></label><button id="audition" type="button" class="tool">试听</button></div>';
       for(let pitch=7;pitch>=0;pitch--){const name=document.createElement('small');name.textContent=['1','2','3','4','5','6','7','1′'][pitch];$('piano').append(name);
@@ -58,8 +81,8 @@ export function openStudio(ctx){
         }
       };showPage();
       const sync=()=>{for(const b of $('piano').querySelectorAll('button'))b.setAttribute('aria-pressed',data.steps[b.dataset.step]===+b.dataset.pitch);};
-      $('piano').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.step,n=+b.dataset.pitch;data.steps[i]=data.steps[i]===n?-1:n;sync();};sync();
-      $('voice').value=data.voice;$('tempo').value=data.tempo;$('voice').onchange=e=>{data.voice=e.target.value;};$('tempo').onchange=e=>{data.tempo=+e.target.value;};
+      $('piano').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.step,n=+b.dataset.pitch;data.steps[i]=data.steps[i]===n?-1:n;sync();save();};sync();
+      $('voice').value=data.voice;$('tempo').value=data.tempo;$('voice').onchange=e=>{data.voice=e.target.value;save();};$('tempo').onchange=e=>{data.tempo=+e.target.value;save();};
       $('audition').onclick=async()=>{try{await playMusic(workData('music',data));err.textContent='';}catch(e){err.textContent=e.message;}};
     }else{
       editor.innerHTML='<label>十二格像素画布</label><div class="paint-tools"><div id="pigments"></div><button type="button" class="tool" id="undo-art">撤销一笔</button></div><canvas id="paint-canvas" width="288" height="288" tabindex="0" aria-label="像素画布，方向键移动，空格着色"></canvas>';
@@ -70,15 +93,15 @@ export function openStudio(ctx){
       const backup=()=>{undo.push(data.pixels.slice());if(undo.length>40)undo.shift();};
       const cell=e=>{const rect=cv.getBoundingClientRect();return [Math.max(0,Math.min(11,Math.floor((e.clientX-rect.left)/rect.width*12))),Math.max(0,Math.min(11,Math.floor((e.clientY-rect.top)/rect.height*12)))];};
       let last=null;
-      function stroke(x,y){const [a,b]=last||[x,y],dist=Math.max(1,Math.abs(a-x),Math.abs(b-y));for(let j=0;j<=dist;j++){const i=Math.round(a+(x-a)*j/dist)+12*Math.round(b+(y-b)*j/dist);data.pixels[i]=String(ink);}last=[x,y];redraw();}
+      function stroke(x,y){const [a,b]=last||[x,y],dist=Math.max(1,Math.abs(a-x),Math.abs(b-y));for(let j=0;j<=dist;j++){const i=Math.round(a+(x-a)*j/dist)+12*Math.round(b+(y-b)*j/dist);data.pixels[i]=String(ink);}last=[x,y];redraw();save();}
       cv.onpointerdown=e=>{backup();cv.setPointerCapture(e.pointerId);stroke(...cell(e));};cv.onpointermove=e=>{if(last)stroke(...cell(e));};cv.onpointerup=cv.onpointercancel=()=>{last=null;};
-      cv.onkeydown=e=>{const delta={ArrowRight:1,ArrowLeft:-1,ArrowUp:-12,ArrowDown:12};if(e.key===' '){e.preventDefault();backup();data.pixels[cursor]=String(ink);}else if(e.key in delta){e.preventDefault();cursor=Math.max(0,Math.min(143,cursor+delta[e.key]));}else return;redraw(true);};
-      $('undo-art').onclick=()=>{if(undo.length)data.pixels=undo.pop();redraw();};redraw();
+      cv.onkeydown=e=>{const delta={ArrowRight:1,ArrowLeft:-1,ArrowUp:-12,ArrowDown:12};if(e.key===' '){e.preventDefault();backup();data.pixels[cursor]=String(ink);save();}else if(e.key in delta){e.preventDefault();cursor=Math.max(0,Math.min(143,cursor+delta[e.key]));}else return;redraw(true);};
+      $('undo-art').onclick=()=>{if(undo.length)data.pixels=undo.pop();redraw();save();};redraw();
     }
     $('work-form').onsubmit=e=>{e.preventDefault();try{
       const title=checkText('workTitle',titles[kind]),name=checkText('name',author);if(title.error||name.error)throw Error(title.error||name.error);
       const payload=workData(kind,kind==='art'?{pixels:data.pixels.join('')}:data);
-      ctx.publish({kind,volume:ctx.volume,tile:ctx.tile,title:title.text,name:name.text,data:payload});
+      ctx.publish({draftRevision:revisions[kind],kind,volume:ctx.volume,tile:ctx.tile,title:title.text,name:name.text,data:payload});
     }catch(error){err.textContent=error.message;}};
   }
   render();
@@ -106,6 +129,7 @@ function exhibit(ctx,w){
 
 function openWorkTrade(ctx,w,back){
   const byAuthor=w.badge===w.ownerBadge;
+  const after=w.price===null?null:ctx.balance-w.price+(w.badge&&w.badge===ctx.myBadge?workRoyalty(w.price,byAuthor):0);
   const command=(kind,price)=>ctx.send({kind,volume:w.volume,tile:w.tile,work:w.seq,version:w.version,price});
   const share=price=>{
     const royalty=workRoyalty(price,byAuthor);
@@ -114,7 +138,7 @@ function openWorkTrade(ctx,w,back){
   ctx.open('作品交易','<h2>'+ (w.mine?'管理我的收藏':'购买收藏')+'</h2><div id="trade-work"></div>'+
     (w.mine?'<form id="work-offer"><label for="work-price">挂牌售价（金币）</label><input id="work-price" type="number" min="1" max="99999" step="1" value="'+(w.price??6)+'" required><p id="work-split" aria-live="polite"></p><button class="primary">'+(w.price===null?'确认挂牌':'更新报价')+'</button></form>'+
       (w.price===null?'':'<button id="work-withdraw" class="tool property-secondary">撤下挂牌</button>'):
-      '<p>售价 <b>'+w.price+' 金币</b>，我的余额 '+ctx.balance+' 金币。'+share(w.price)+'</p><button id="work-buy" class="primary" '+(ctx.balance<w.price?'disabled':'')+'>'+(ctx.balance<w.price?'还差 '+(w.price-ctx.balance)+' 金币':'确认以 '+w.price+' 金币收藏')+'</button>')+
+      '<p>售价 <b>'+w.price+' 金币</b>，我的余额 '+ctx.balance+' 金币。'+(ctx.balance>=w.price?'购买后余额 '+after+' 金币。':'')+share(w.price)+'</p><button id="work-buy" class="primary" '+(ctx.balance<w.price?'disabled':'')+'>'+(ctx.balance<w.price?'还差 '+(w.price-ctx.balance)+' 金币':'确认以 '+w.price+' 金币收藏')+'</button>')+
     '<p>每件作品仅有一份收藏，原作者永久署名。藏家转售时，原作者分得成交价的 10%，向下取整。</p>'+
     '<button id="work-back" class="tool">返回列表</button><p id="gallery-info" role="status"></p>');
   $('trade-work').append(exhibit(ctx,w));$('work-back').onclick=back;
@@ -164,4 +188,23 @@ export function openGallery(ctx,scope='all'){
     more.onclick=load;load();
   }
   panel();
+}
+
+export async function openExhibit(ctx,seq){
+  ctx.open('航点作品','<div id="one-work"></div><p id="gallery-info" role="status">正在读取作品…</p>');
+  const target=$('one-work'),msg=$('gallery-info');
+  try{
+    const page=await ctx.query({view:'gallery',tile:ctx.tile,before:seq+1});
+    if(target!==$('one-work')||!$('modal').open)return false;
+    const w=page.works.find(x=>x.seq===seq);
+    if(!w){msg.textContent='这件作品已不可见。';return true;}
+    target.append(exhibit(ctx,w));msg.textContent='';
+    if(w.mine||w.price!==null){
+      const b=document.createElement('button');b.className='primary';
+      b.textContent=w.mine?(w.price===null?'挂牌出售':'管理挂牌'):'购买收藏 · '+w.price+' 金币';
+      b.onclick=()=>openWorkTrade(ctx,w,()=>openExhibit(ctx,seq));target.append(b);
+    }
+    const back=document.createElement('button');back.className='tool';back.textContent='浏览此处全部作品';
+    back.onclick=()=>openGallery(ctx,'tile');target.append(back);return true;
+  }catch(e){msg.textContent=e.message;return false;}
 }

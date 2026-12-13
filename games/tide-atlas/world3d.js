@@ -68,6 +68,8 @@ export function createWorld(stage,onSelect){
   const outline=new T.LineLoop(new T.BufferGeometry(),new T.LineBasicMaterial({color:'#ffdf85',depthTest:false}));
   outline.renderOrder=10;scene.add(outline);
   const crewLayer=stage.querySelector('.crew-pins'),crewPoint=new T.Vector3();
+  const lamp=document.createElement('div');
+  lamp.className='lamp';lamp.hidden=true;lamp.setAttribute('aria-hidden','true');stage.append(lamp);
   function positionVisitors(){
     for(const pin of crewLayer.children){
       const t=model?.byId.get(pin.dataset.crewTile);
@@ -85,7 +87,7 @@ export function createWorld(stage,onSelect){
       const pin=document.createElement('button');pin.type='button';pin.dataset.crewTile=id;pin.textContent=count;
       pin.setAttribute('aria-label','联系 '+id+' 的 '+count+' 位岛友');return pin;
     }));
-    positionVisitors();
+    cameraAt();
   }
   function cameraAt(){
     const aspect=canvas.clientWidth/Math.max(1,canvas.clientHeight),r=zoomed?1.56:1;
@@ -96,9 +98,18 @@ export function createWorld(stage,onSelect){
     camera.position.set(focus.x+32*Math.sin(yaw)*Math.cos(pitch),focus.y+32*Math.sin(pitch),focus.z+32*Math.cos(yaw)*Math.cos(pitch));
     camera.lookAt(focus);camera.updateProjectionMatrix();camera.updateMatrixWorld();
     positionVisitors();
+    lamp.hidden=!t?.beacon || (state?.places?.[selected]?.visits||0)<3;
+    if(!lamp.hidden){
+      const q=new T.Vector3(t.x,t.y+1.45,t.z).project(camera);
+      lamp.style.left=(q.x*.5+.5)*100+'%';lamp.style.top=(-q.y*.5+.5)*100+'%';
+    }
     if(t){
       const p=new T.Vector3(t.x,t.y+(t.beacon?2.15:state.buildings?.[t.id]?1.6:t.terrain==='rock'?1.9:1.05),t.z).project(camera);
-      label.style.left=(p.x*.5+.5)*100+'%';label.style.top=(-p.y*.5+.5)*100+'%';
+      const x=(p.x*.5+.5)*100+'%',y=(-p.y*.5+.5)*100+'%';
+      const above=crewLayer.querySelector('[data-crew-tile="'+selected+'"]')?'27px':'4px';
+      // Keep the selected pin readable even at a crowded, shared stop.
+      label.style.left='clamp(21%, '+x+', 79%)';
+      label.style.top='max(32px, calc('+y+' - '+above+'))';
     }
   }
   function draw(){renderer.render(scene,camera);}

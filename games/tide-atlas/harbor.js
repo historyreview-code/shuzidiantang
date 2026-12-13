@@ -20,7 +20,7 @@ export function openProperty(ctx,b){
   const plan=blueprints[b.style];
   ctx.open('产权登记 · 卷 '+b.volume+' / '+b.tile,'<h2>'+plan.name+'</h2><div class="blueprint">'+sketch(b.style,b.roof,b.angle)+'</div><p>建筑师 '+esc(b.architect)+ctx.badge(b.architectBadge)+'<br>当前业主 '+esc(b.owner)+ctx.badge(b.ownerBadge)+'</p>'+
     (b.mine?'<form id="offer-form"><label for="price">挂牌售价（金币）</label><input type="number" min="1" max="99999" step="1" id="price" value="'+(b.price??plan.cost)+'" required><button class="primary">'+(b.price===null?'确认挂牌':'更新报价')+'</button></form>'+(b.price!==null?'<button id="withdraw" class="tool property-secondary">撤下挂牌</button>':''):
-    b.price!==null?'<p>成交价 <b>'+b.price+' 金币</b>，你的余额为 '+ctx.balance+' 金币。交易只转移建筑产权。</p><button id="purchase" class="primary" '+(ctx.balance<b.price?'disabled':'')+'>'+(ctx.balance<b.price?'金币不足':'确认以 '+b.price+' 金币购买')+'</button>':'<p>业主尚未挂牌。</p>'));
+    b.price!==null?'<p>成交价 <b>'+b.price+' 金币</b>，你的余额为 '+ctx.balance+' 金币。交易只转移建筑产权。'+(ctx.balance>=b.price?'购买后余额 '+(ctx.balance-b.price)+' 金币。':'')+'</p><button id="purchase" class="primary" '+(ctx.balance<b.price?'disabled':'')+'>'+(ctx.balance<b.price?'金币不足':'确认以 '+b.price+' 金币购买')+'</button>':'<p>业主尚未挂牌。</p>'));
   const command=(kind,extra={})=>ctx.send({kind,tile:b.tile,volume:b.volume,version:b.version,...extra});
   if($('offer-form'))$('offer-form').onsubmit=e=>{e.preventDefault();command('offer',{price:+$('price').value});};
   if($('withdraw'))$('withdraw').onclick=()=>command('withdraw');

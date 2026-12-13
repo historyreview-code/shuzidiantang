@@ -11,7 +11,7 @@ export function setupCrew({current,page,request,open,badge,go,title,mark,mail}){
   function draw(){
     button.disabled=!current();
     $('crew-count').textContent=online?online.total+' 人在线':error?'连接中断':'查看玩家';
-    mail.unread(online?.unread);
+
     if(!dialogVisible())return;
     const live=tab==='online',data=live?online:recent,issue=live?error:recentError;
     const list=$('crew-list'),status=$('crew-info');
@@ -50,11 +50,12 @@ export function setupCrew({current,page,request,open,badge,go,title,mark,mail}){
   async function pulse(){
     const s=current();
     if(!s || document.hidden || pending)return;
+    const ticket=mail.ticket();
     last=s;pending=true;started=Date.now();
     try{
       const result=await request(null,s.key,{kind:'presence',page,volume:s.volume,tile:s.tile});
       if(identity(current())===identity(s) && !document.hidden){
-        online=result;error='';mark(result.positions);draw();
+        online=result;mail.unread(result.unread,ticket);error='';mark(result.positions);draw();
       }
     }catch{
       if(identity(current())===identity(s)){online=null;error='在线名单暂时无法读取。';mark([]);draw();}
@@ -67,6 +68,7 @@ export function setupCrew({current,page,request,open,badge,go,title,mark,mail}){
   function changed(){
     const s=current();
     if(!s){last=null;clearTimeout(timer);++recentTicket;}
+    if(!s || last?.key!==s.key)mail.unread(0);
     if(!s || last?.volume!==s.volume || last?.key!==s.key){
       online=null;recent=null;error='';recentError='';mark([]);draw();
     }

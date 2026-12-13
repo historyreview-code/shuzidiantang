@@ -6,7 +6,9 @@ const timeLabel=new Intl.DateTimeFormat('zh-CN',{month:'numeric',day:'numeric',h
 
 export function setupMail({current,request,open,badge,randomHex}){
   const button=$('mail-button');
-  function unread(count){
+  let revision=0;
+  function unread(count,ticket=revision){
+    if(ticket!==revision)return;
     button.disabled=!current();
     $('mail-count').hidden=!count;
     $('mail-count').textContent=count || '';
@@ -76,23 +78,42 @@ export function setupMail({current,request,open,badge,randomHex}){
         if(!active(list,s.key))return;
         for(const letter of page.letters){
           const row=document.createElement('li');
-          row.innerHTML='<div><strong>'+esc(letter.name)+'</strong>'+badge(letter.badge)+' <small>'+esc(timeLabel.format(letter.sent))+'</small><p></p></div><button class="tool">回复</button>';
-          row.querySelector('p').textContent=letter.kind==='wave'?'👋 向你挥了挥手。':letter.text;
-          row.querySelector('button').onclick=()=>compose(letter);list.append(row);
+          row.className='envelope';
+          row.innerHTML='<button class="letter-head"><span>'+esc(letter.name)+badge(letter.badge)+'</span><small>'+esc(timeLabel.format(letter.sent))+'</small><b></b></button>'+
+            '<div hidden><p></p><button class="tool mark-unread">标为未读</button> <button class="tool reply">回复</button></div>';
+          const head=row.querySelector('.letter-head'),body=row.querySelector('div'),reset=row.querySelector('.mark-unread');
+          body.querySelector('p').textContent=letter.kind==='wave'?'👋 向你挥了挥手。':letter.text;
+          function render(){
+            head.setAttribute('aria-expanded',String(!body.hidden));
+            head.querySelector('b').textContent=letter.opened===null?'未读':body.hidden?'展开':'收起';
+            head.classList.toggle('fresh',letter.opened===null);
+          }
+          async function mark(isUnread){
+            head.disabled=reset.disabled=true;status.textContent='';++revision;
+            try{
+              const result=await request(null,s.key,{kind:isUnread?'mailUnread':'mailRead',ids:[letter.seq]});
+              if(current()?.key!==s.key)return;
+              ++revision;unread(result.unread);
+              letter.opened=isUnread?null:Date.now();body.hidden=isUnread;
+            }catch(e){status.textContent=e.message+' 请再点一次信封。';body.hidden=true;}
+            finally{head.disabled=reset.disabled=false;render();}
+          }
+          head.onclick=()=>{
+            if(body.hidden&&letter.opened===null){mark(false);return;}
+            body.hidden=!body.hidden;render();
+          };
+          reset.onclick=()=>mark(true);
+          row.querySelector('.reply').onclick=()=>compose(letter);
+          render();list.append(row);
         }
         before=page.letters.at(-1)?.seq;
         older.hidden=!page.more;
         status.textContent=list.children.length?'':'还没有来信。点海图上的绿色人数标记，向岛友挥挥手吧。';
-        const ids=page.letters.filter(m=>m.opened===null).map(m=>m.seq);
-        if(ids.length){
-          const result=await request(null,s.key,{kind:'mailRead',ids});
-          if(current()?.key===s.key)unread(result.unread);
-        }
       }catch(e){if(active(list,s.key))status.textContent=e.message;}
       finally{older.disabled=false;}
     }
     older.onclick=load;$('mail-refresh').onclick=showInbox;await load();
   }
   button.onclick=showInbox;
-  return {unread,compose,atTile};
+  return {unread,compose,atTile,ticket:()=>revision};
 }
