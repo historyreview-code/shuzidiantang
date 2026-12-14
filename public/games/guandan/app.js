@@ -45,7 +45,7 @@
   const current=()=>states[cursor];
   const atLive=()=>!review&&cursor===record.events.length;
   const myTurn=()=>!arrangeMode&&!dealWaiting&&atLive()&&!current().over&&current().turn===0&&!autoHero;
-  function stop(){clearTimeout(timer);timer=null;}
+  function stop(){clearTimeout(timer);timer=null;cancelJob();}
   function setRecord(r,isReview=false,waitForStart=false){stop();battle.cancel();ai.stopReading();narrator.cancel();record=r;states=G.replay(r.start,r.events);cursor=isReview?0:r.events.length;review=isReview;reviewTeam=false;dealWaiting=!isReview&&!states.at(-1).over&&(waitForStart||(r.start.kind==='full'&&!r.events.length));arrangeMode=dealWaiting;layoutUndo=[];arrangeSelected=[];selected=[];declarationKey='';showHint=false;hintSeen=false;showAll=false;paused=false;autoHero=false;view='practice';toolsOpen=isReview;save();announce(isReview?'进入复盘。'+S.turnText(current()):'开始练习，打'+S.rank(current().level)+'。'+S.turnText(current()));render();}
   function cardHTML(c,opts={}){
     const l=current()?.level||2,w=G.wild(c,l),sel=(arrangeMode?arrangeSelected:selected).includes(c.id),red=c.s==='H'||c.s==='D'||c.r===17;
@@ -194,9 +194,12 @@
   }
   function gameHTML(){const s=current(),moves=selectedMoves();if(!moves.some(m=>m.key===declarationKey))declarationKey=moves[0]?.key||'';return `<div class="panel game-panel">${perspectiveHTML()}${review?`<div class="replay-badge"><span>回放 ${cursor} / ${record.events.length} 步</span><button class="button small" data-action="live">返回牌桌</button></div>`:''}<div class="table-status"><b>打 ${G.rankName(s.level)}</b>${progHUD()}${review?`<span class="mode-label">复盘</span>`:``}<span data-battle-status>${esc(battleStatus())}</span><span class="today-line" data-today-line></span></div><div class="felt">${seatHTML(2,'north',s)}${seatHTML(3,'west',s)}${seatHTML(1,'east',s)}<div class="table-center">${trickHTML(s)}</div>${seatHTML(0,'south',s)}</div><div class="sr-only">${speechHTML()}</div><div class="hand-area">${handHTML()}</div>${actionDockHTML(s,moves)}${showAll?`<div class="reveal-hands"><div class="subtle">${review?'明牌仅用于事后复盘。':'明牌仅用于研究牌局。'}</div>${[1,2,3].map(p=>`<div class="row"><span>${seats[p]}</span><div class="cards">${G.sort(s.hands[p],s.level).map(c=>cardHTML(c,{mini:true})).join('')||'已走完'}</div></div>`).join('')}</div>`:''}</div>`;}
   let readOpen=false;
+  const forecastCache=new WeakMap();
   function readPanel(){
     const o=G.observe(current(),0);
     if(!G.readSeats||o.counts.reduce((v,c)=>v+c,0)+o.played.length!==108)return '';
+    let forecast=forecastCache.get(current());
+    if(forecast===undefined){forecast=G.routeForecast?.(o)||null;forecastCache.set(current(),forecast)}
     const r=G.readSeats(o),before=cursor?G.readSeats(G.observe(states[cursor-1],0)):null;
     const others=r.seats.slice(1),last=record.events[cursor-1];
     const lines={big:'大王',small:'小王',full:'三带二',run:'连续牌',pair:'对子',bomb:'任意炸',major:'大炸'};
@@ -221,7 +224,8 @@
     return `<details class="seat-read" ${readOpen?'open':''}><summary>读牌推测 <span>第 ${cursor} 步 · 未见大王 ${r.big}，小王 ${r.small}</span></summary>
       <div class="read-detail"><div class="read-note">${esc(note||'开局只知道自己的手牌和各家张数。')}</div>
       <table><thead><tr><th>可能持有</th>${cells(p=>`<th scope="col">${seats[p.seat]}<small>${p.count?'余 '+p.count+' 张':'已出完'}</small></th>`)}</tr></thead>
-      <tbody>${rows}</tbody></table>
+      <tbody>${rows}${forecast?'<tr><th scope="row">一手可走</th>'+cells(p=>'<td>'+(p.count===1?'可领出':Math.min(99,Math.max(1,Math.round(100*forecast[p.seat].out)))+'%')+'</td>')+'</tr>':''}</tbody></table>
+      ${forecast?'<small>「一手可走」按 64 次未见牌分配和各家公开应牌估计，假设该家拿到领牌权，不表示一定能接过桌上的牌。</small>':''}
       <div class="read-shown">${cells(p=>`<div><b>${seats[p.seat]}已出</b> 大王 ${p.big} · 小王 ${p.small} · 长牌 ${p.long} 手 · 大炸 ${p.major} 手</div>`)}</div>
       <small>以你的手牌和截至此步的公开记录估计。箭头表示比上一步变化至少 3 个百分点。过牌未必缺牌。连续牌含顺子、同花顺、三连对和钢板。长牌指一手至少五张，大炸含五张及以上同点炸、同花顺和四王。</small></div></details>`;
   }
@@ -229,7 +233,7 @@
   // 只在本副结束后回看后续行动，不把将来的结果或他人的底牌传给出牌策略。
   function tempoReview(){
     if(!review||!states.at(-1)?.over)return '';
-    const labels={secondSeat:'抢二游',stopSweep:'防双下',letMate:'留牌让手',pairRelay:'搭档接力',takeLead:'主动争头游',keepGuard:'留炸护送',keepHigh:'留大护送',backstop:'留大接回',clearLine:'连续出清',closeBlock:'防守长牌',sideFollow:'副牌跟进',playSide:'换牌保炸',saveShape:'整炸护牌',sideAttack:'小炸争权',sideWait:'留炸等机会',holdLast:'跟牌留炸',waitBomb:'暂缓出炸',cutOff:'提前拦截',relay:'接手收尾',
+    const labels={reversePlan:'反向读牌',routePlan:'路线推演',secondSeat:'抢二游',stopSweep:'防双下',letMate:'留牌让手',pairRelay:'搭档接力',takeLead:'主动争头游',keepGuard:'留炸护送',keepHigh:'留大护送',backstop:'留大接回',clearLine:'连续出清',closeBlock:'防守长牌',sideFollow:'副牌跟进',playSide:'换牌保炸',saveShape:'整炸护牌',sideAttack:'小炸争权',sideWait:'留炸等机会',holdLast:'跟牌留炸',waitBomb:'暂缓出炸',cutOff:'提前拦截',relay:'接手收尾',
       feed:'低牌交棒',route:'残局控牌',longLead:'长牌先走',cutTurns:'缩短残局'};
     const actions=record.events;
     const points=[];
@@ -247,7 +251,7 @@
       const link=handover>0?jump(handover,'下一轮由'+seats[states[handover].turn]+'领出'):'本副结束前没有新一轮领出';
       const use=['keepGuard','waitBomb','holdLast','sideFollow','playSide','sideWait'].includes(d.rule)?
         later<0?'本席后来未再出炸':jump(later+1,'第 '+(later+1)+' 步本席出'+G.describe(actions[later].move)):'';
-      const joint=['secondSeat','stopSweep','letMate','pairRelay','takeLead','keepGuard','keepHigh'].includes(d.rule);
+      const joint=['reversePlan','routePlan','secondSeat','stopSweep','letMate','pairRelay','takeLead','keepGuard','keepHigh'].includes(d.rule);
       const partner=(a.seat+2)%4,end=states.at(-1),place=p=>['未出完','头游','二游','三游','末游'][end.finish.indexOf(p)+1];
       const result=joint?'<p>本席'+place(a.seat)+' · 搭档'+place(partner)+(end.result.upgrade===3?(end.result.team===a.seat%2?' · 本队双上':' · 本队双下'):'')+'</p>':'';
       const team=joint?actions.flatMap((v,i)=>i>=cursor&&v.seat===partner&&v.move?[jump(i+1,'第 '+(i+1)+' 步 '+G.describe(v.move))]:[]):[];
@@ -256,6 +260,7 @@
       const route=joint||['backstop','clearLine','closeBlock'].includes(d.rule)?
         '<p>本席后续出牌</p><div class="tempo-links">'+(future.slice(0,5).join('')||'此后没有再出牌')+'</div>':'';
       detail=`<div class="tempo-detail"><b>${seats[a.seat]} · 当时的打算</b><p>${esc(d.reason||'')}</p>
+        ${['routePlan','reversePlan'].includes(d.rule)&&d.teamwork?'<p>'+esc(d.teamwork)+'</p>':''}
         ${d.nextPlan?`<p>${esc(d.nextPlan)}</p>`:''}
         <div class="tempo-links">${retryButton()}${jump(cursor-1,'看出牌前')}${link}${use}</div>${route}${other}</div>`;
     }
@@ -327,9 +332,56 @@
   function updateBattleStatus(){const el=$('[data-battle-status]');if(el)el.textContent=battleStatus();}
   function canAdvance(){return view==='practice'&&!review&&!paused&&!arrangeMode&&!dealWaiting&&!dragState&&!document.hidden&&!$('#modal-root').children.length&&!narrator.snapshot().busy&&!current().over&&cursor===record.events.length&&(current().turn!==0||autoHero);}
   function canHurry(){return view==='practice'&&!review&&!arrangeMode&&!dealWaiting&&!current().over&&atLive()&&(current().turn!==0||autoHero);}
-  function localDecision(manual=false){
+  // Queue only the current seat's observation. A changed hand, undo, review
+  // or manual hurry invalidates both pending work and its delayed response.
+  let routeWorker=null, workerDisabled=false, workerJob=null, workerSerial=0;
+  function cancelJob(){
+    if(workerJob)clearTimeout(workerJob.timeout);
+    workerJob=null;
+  }
+  function localBot(key){
+    const s=current(),left=108-s.played.length;
+    const valid=()=>s===current()&&battleKey()===key&&canAdvance();
+    const deliver=choice=>{
+      if(!valid())return;
+      try{
+        const r=localDecision(false,choice);
+        paceAction(r.action,()=>{if(valid())takeAction(r.action,false,r)});
+      }catch(err){paused=true;toast(err.message);render()}
+    };
+    if(workerDisabled||typeof Worker==='undefined'||s.finish.length||left<13||left>22||s.hands[s.turn].length<2){
+      deliver();return;
+    }
+    const fail=()=>{
+      routeWorker?.terminate();routeWorker=null;workerDisabled=true;
+      const pending=workerJob;cancelJob();pending?.deliver();
+    };
+    const id=++workerSerial;
+    workerJob={id,deliver,timeout:setTimeout(fail,2200)};
+    try{
+      if(!routeWorker){
+        const tag=document.getElementById('gd-engine-js');
+        const init=tag.src?'importScripts('+JSON.stringify(tag.src)+');':tag.textContent;
+        const handler='self.onmessage=({data})=>{try{const {id,o,w}=data;const result=self.Guandan.decide(o,w);self.postMessage({id,result,version:self.Guandan.STRATEGY_VERSION})}catch(e){self.postMessage({id:data.id,error:true})}}';
+        const url=URL.createObjectURL(new Blob([init,'\n',handler],{type:'text/javascript'}));
+        try{routeWorker=new Worker(url)}finally{URL.revokeObjectURL(url)}
+        routeWorker.onerror=e=>{e.preventDefault();fail()};
+        routeWorker.onmessageerror=fail;
+        routeWorker.onmessage=({data})=>{
+          const pending=workerJob;
+          if(!pending||pending.id!==data.id)return;
+          if(data.error||data.version!==G.STRATEGY_VERSION){fail();return}
+          cancelJob();pending.deliver(data.result);
+        };
+      }
+      const D=window.GuandanDifficulty;
+      routeWorker.postMessage({id,o:G.observe(s),w:D.weightsForPolicy(G,D.resolveTier(difficulty).policyId)});
+    }catch{fail()}
+  }
+
+  function localDecision(manual=false,prepared=null){
     const D=window.GuandanDifficulty,tier=D.resolveTier(difficulty);
-    const choice=G.decide(G.observe(current()),D.weightsForPolicy(G,tier.policyId));
+    const choice=prepared||G.decide(G.observe(current()),D.weightsForPolicy(G,tier.policyId));
     const strategy=choice.row.strategy;
     return {action:choice.action,rule:choice.rule,source:'local',model:'本地策略·'+tier.name,version:G.STRATEGY_VERSION,
       reason:(manual==='timeout'?'等待达到30秒，自动接替。':manual?'手动催促。':'')+choice.reason,
@@ -358,7 +410,7 @@
     if(!canAdvance())return;const key=battleKey();if(botMode==='minimax'&&battle.pending(key))return;timer=setTimeout(()=>{
     if(!canAdvance()||key!==battleKey())return;
     try{
-      if(botMode==='local'){const result=localDecision();paceAction(result.action,()=>takeAction(result.action,false,result));return;}
+      if(botMode==='local'){localBot(key);return;}
       const result=battle.ready(key);
       if(result){let action=result.action;try{G.apply(current(),action);}catch{action=G.choose(current());Object.assign(result,{source:'local',model:'本地策略',reason:'AI 返回动作未通过规则校验，本步由本地策略接替。',teamwork:'按本地队友配合规则选择。',nextPlan:'下一步继续尝试 AI 对战。',failure:'AI 动作已被规则引擎拦截。'});}if(result.failure)toast(result.failure+' 本步由本地策略接替。');paceAction(action,()=>takeAction(action,false,result));}
       else {const snapshot=G.clone(current());battle.request(key,record,()=>G.choose(snapshot));}

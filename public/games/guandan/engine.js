@@ -211,7 +211,7 @@
     if(!legacyReplay&&!legalMove(legal,s.hands[p].length,s.level,s.trick?.move))throw Error('红心级牌只能在最后一张时单出');
     s.hands[p]=s.hands[p].filter(c=>!ids.includes(c.id));
     s.played.push(...cards);s.trick={seat:p,move:legal};s.passed=[];
-    s.lastActions[p]={kind:'play',move:legal,step:s.step};(s.history=s.history||[]).push({seat:p,kind:'play',type:legal.type,size:legal.ids.length});
+    s.lastActions[p]={kind:'play',move:legal,step:s.step};(s.history=s.history||[]).push({seat:p,kind:'play',type:legal.type,size:legal.ids.length,power:legal.power});
     if(!s.hands[p].length)s.finish.push(p);
     if(s.finish.length>=2&&s.finish[0]%2===s.finish[1]%2) {
       s.over=true;s.result={team:s.finish[0]%2,upgrade:3,doubleDown:true};
@@ -229,7 +229,7 @@
     const counts={};for(const c of hand)if(!wild(c,level))counts[c.r]=(counts[c.r]||0)+1;
     return {singles:Object.entries(counts).filter(([,n])=>n===1).map(([r])=>+r),pairs:Object.values(counts).filter(n=>n===2).length,triples:Object.values(counts).filter(n=>n===3).length,bombs:Object.values(counts).filter(n=>n>=4).length,wilds:hand.filter(c=>wild(c,level)).length,counts};
   }
-  const STRATEGY_VERSION='team-plan-v9.0';
+  const STRATEGY_VERSION='team-plan-v9.2';
   // V9.0 按双方剩余牌数比较先走、接力、留大牌护送与借风。
   // V8.9 残局先找连续出清路线，再比较当轮拦截和下一次接手。
   // V8.8 留出互不重叠的炸弹，比较直接跟牌、争权后领副牌和过牌。
@@ -255,7 +255,7 @@
   // team-plan-v5 weights. Eight values were tuned with lab-js/search-weights.mjs on
   // gb-bench-v3 dev[0,20) and accepted only after reproducing on dev[20,40), heldout 120
   // and confirm 120 (swap +0.28, duel +0.40 team points per deal, both CIs above zero).
-  const WEIGHTS=Object.freeze({turns:36,cards:1.5,power:.35,wild:3,breakBomb:10.5,breakGroup:4,bombUse:9.5,breakFlush:16,
+  const WEIGHTS=Object.freeze({routeSearch:1,reverseRead:1,turns:36,cards:1.5,power:.35,wild:3,breakBomb:10.5,breakGroup:4,bombUse:9.5,breakFlush:16,
     lostReserve:14,strongestDrop:14,controlExit:75,bombSupport:18,bombQuiet:8,bombSupportDanger:24,
     leadSingleDanger:19,leadPairDanger:22,follow:5,teamLead:90,saveControl:8,oneTurn:38,followDanger:14,
     singleDangerPower:4,leadSingleDangerBonus:28,pairDangerPower:2,vulnerableBomb:95,vulnerablePlay:145,
@@ -1224,7 +1224,7 @@
     }
     const next={...o,hand,counts,trick:null,step:o.step+events.length,
       played:o.played.concat(ids.map(id=>INDEX[id])),history:(o.history||[]).concat(events)};
-    return decide(next,W).row;
+    return decideCore(next,W).row;
   }
   function describeSide(move){
     if(move.type!=='full')return describe(move);
@@ -1616,9 +1616,9 @@
     }
   }
 
-  function decide(o,W=WEIGHTS) {
+  function decideCore(o,W=WEIGHTS,rankedInput=null) {
     const duel=W.duel&&duelOpponent(o),duelPool=duel?duelMoves(o.hand,o.level):null;
-    const seat=o.seat, ranked=analyse(o,weightsFor(o,W),duelPool);
+    const seat=o.seat, ranked=rankedInput||analyse(o,weightsFor(o,W),duelPool);
     let rows=ranked;
     const oppActive=o.counts.filter((c,i)=>i%2!==o.seat%2&&c>0);
     const oppMinAll=oppActive.length?Math.min(...oppActive):27;
@@ -1972,6 +1972,326 @@
     else if(rule==='normal'&&!best.move&&o.trick?.seat===(seat+2)%4)rule='partnerPass';
     return {action,rule,reason,row:best};
   }
+  // 9.1. Only public state enters this search. A rollout player receives its own
+  // hand, public counts and the current trick. It never sees the other hands.
+  // 9.2. Reconstruct pressure and the last few opportunities to reply from
+  // public plays. No persistent belief state: undo and replay rebuild it too.
+  function routeHistory(o){
+    const seats=Array.from({length:4},()=>({events:[],played:Array(18).fill(0),last:null}));
+    const events=o.history.slice(-24),counts=o.counts.slice();
+    let at=o.played.length;
+    for(const a of events)if(a.kind==='play'){at-=a.size;counts[a.seat]+=a.size}
+    if(at<0)return null;
+    let top=null,passes=0;
+    for(const a of events){
+      const r=seats[a.seat];
+      if(a.kind==='pass'){
+        if(top&&top.seat%2!==a.seat%2)r.events.push({move:top.move,short:counts[top.seat]<=2});
+        if(++passes>=3)top=null;
+        continue;
+      }
+      const cards=o.played.slice(at,at+=a.size);counts[a.seat]-=a.size;
+      for(const c of cards)r.played[c.r]++;
+      const m=Number.isInteger(a.power)?{ids:cards.map(c=>c.id),power:a.power,type:a.type}:
+        classify(cards,o.level).find(x=>x.type===a.type);
+      r.last=m?{move:m,cards,lead:!top,remain:counts[a.seat]}:null;
+      top=m?{seat:a.seat,move:m}:null;passes=0;
+    }
+    return seats;
+  }
+  // One feature vector for a whole possible layout of the unseen cards.
+  // Train against shuffled layouts of the same public observation.
+  function routeFeatures(o,history,hands){
+    const v=Array(34).fill(0);
+    for(let p=0;p<4;p++){
+      if(p===o.seat)continue;
+      const r=history[p],h=hands[p],n=h.n,done=h.finish&&n>=2;
+      let big=false,small=false,pair=false,triple=false,long=false,high=false;
+      for(const {m} of h.opts){
+        if(m.type==='pair')pair=true;
+        if(m.type==='triple')triple=true;
+        if(m.ids.length>=5)long=true;
+        if(m.type==='single'){
+          if(m.power===17)big=true;
+          if(m.power===16)small=true;
+          if(m.power>=14)high=true;
+        }
+      }
+      v[0]+=+pair;v[1]+=+triple;v[2]+=+(h.bomb>0);v[3]+=+long;
+      v[4]+=+done;v[5]+=+(n<=2&&high);v[6]+=+(n<=3&&big);
+      v[7]+=+(n<=3&&small);v[8]+=+(n<=3&&pair);v[9]+=+(n<=4&&triple);
+      for(const c of h.cards)if(r.played[c.r])v[10]+=1;
+      const last=r.last;
+      if(last){
+        const m=last.move;
+        v[11]+=+(done&&last.lead);v[12]+=+(done&&m.ids.length>=4);
+        v[13]+=+(done&&!!bombTier(m));v[14]+=+(done&&m.power>=14);
+        v[15]+=+(!!h.bomb&&!!bombTier(m));
+        v[16]+=+(done&&o.trick?.seat===p);
+        v[17]+=+(n===1&&high&&m.power>=14);
+        if(m.type==='single'&&last.lead){
+          const smaller=h.opts.some(x=>x.m.type==='single'&&x.m.power<m.power);
+          v[18]+=+smaller;v[19]+=+(smaller&&!pair);
+        }
+      }
+      for(const e of r.events){
+        const b=e.move;
+        let normal=false,bomb=false,out=false;
+        for(const x of h.opts)if(beats(x.m,b)){
+          if(x.tier)bomb=true;else normal=true;
+          if(x.m.ids.length===n)out=true;
+        }
+        v[20]+=+normal;v[21]+=+bomb;v[22]+=+out;
+        v[23]+=+(e.short&&normal);v[24]+=+(e.short&&bomb);
+        v[25]+=+(normal&&b.type==='single'&&b.power>=13);
+        v[26]+=+(big&&b.type==='single'&&b.power===16);
+        v[27]+=+(bomb&&!!bombTier(b));
+        v[28]+=+(normal&&b.type==='pair');
+        v[29]+=+(normal&&b.ids.length>=3);
+        v[30]+=+(n<=3&&normal);
+        v[31]+=+(normal&&n===1);
+        v[32]+=+(big&&b.type==='single');
+        v[33]+=+(normal&&b.type==='single'&&b.power<10);
+      }
+    }
+    return v;
+  }
+  const layoutWeights=[0.725756, 0.337128, 1.647255, 1.614514, 0.732446, 0.363091, 0.143521, 0.325538, 0.222113, 0.700275, -0.831456, -0.724642, 0.214619, -0.727577, 0.413234, -0.066711, -0.204336, 0.776797, -2.303663, 0.462272, -2.674112, -0.74427, -0.443473, -1.908656, -1.789496, -0.098479, -0.801673, -0.394107, 0.212594, 1.402053, -0.978988, 1.181561, -0.309431, -0.743798];
+  function routeEvidence(o,history,hands){
+    const v=routeFeatures(o,history,hands);
+    let score=0;for(let i=0;i<v.length;i++)score+=layoutWeights[i]*v[i];
+    return score;
+  }
+  function routeWeights(samples){
+    const best=Math.max(...samples.map(s=>s.evidence));
+    const raw=samples.map(x=>Math.exp(Math.max(-6,.85*(x.evidence-best))));
+    const mass=raw.reduce((a,b)=>a+b,0),ess=mass*mass/raw.reduce((a,b)=>a+b*b,0);
+    // A single lucky draw should not dominate all other plausible layouts.
+    const alpha=Math.min(.9,ess/5);
+    return raw.map(x=>1-alpha+alpha*x*raw.length/mass);
+  }
+
+
+  function routePool(o){
+    if(o.finish.length||o.hand.length<2||o.counts.some(n=>!n))return;
+    const total=108-o.played.length;
+    if(total<13||total>22||total!==o.counts.reduce((n,x)=>n+x,0))return;
+    const seen=new Set([...o.played,...o.hand].map(c=>c.id));
+    const pool=DECK.filter(c=>!seen.has(c.id));
+    if(pool.length+o.hand.length!==total)return;
+    return pool;
+  }
+  function routeDraw(o,pool){
+    const rng=random('routes/'+o.level+'/'+o.seat+'/'+o.played.map(c=>c.id).join('.')+'/'+o.hand.map(c=>c.id).sort().join('.'));
+    return ()=>{
+      const d=pool.slice();
+      for(let j=d.length-1;j;j--){const x=Math.floor(rng()*(j+1));[d[x],d[j]]=[d[j],d[x]]}
+      let at=0;
+      return o.counts.map((n,p)=>p===o.seat?o.hand:sort(d.slice(at,at+=n),o.level));
+    };
+  }
+  // Cache subhands within this decision only. Enumerate again after removing
+  // cards: two decks and wilds mean a formerly unavailable suit may become relevant.
+  function routeHands(level){
+    const cache=new Map();
+    function prepare(cards){
+      const key=cards.map(c=>c.id).join('.');
+      if(cache.has(key))return cache.get(key);
+      const moves=enumerate(cards,level);
+      const h={cards,n:cards.length,opts:[],bomb:0,finish:false};
+      for(const m of moves){
+        if(!legalMove(m,h.n,level))continue;
+        const tier=bombTier(m);
+        h.bomb=Math.max(h.bomb,tier);
+        if(m.ids.length===h.n)h.finish=true;
+        h.opts.push({m,tier});
+      }
+      cache.set(key,h);return h;
+    }
+    return {prepare};
+  }
+  // Simulated players use the ordinary policy with nested searches disabled.
+  // Forced moves do not require another complete ranking.
+  const rollPolicy={...WEIGHTS,routeSearch:0,reverseRead:0,pairSearch:0,duel:0,sidePlan:0,clearLine:0,backstop:0};
+  function routePlay(o,root,hands,ctx){
+    const hs=hands.slice(),counts=o.counts.slice(),history=o.history.slice(),played=o.played.slice(),finish=[];
+    let p=o.seat,owner=o.trick?.seat,table=o.trick?.move||null;
+    const sign=q=>q%2===o.seat%2?1:-1;
+    for(let turn=0;turn<92;turn++){
+      const h=hs[p];
+      let m=null;
+      if(!turn)m=root;
+      else {
+        let eligible=0;
+        for(const x of h.opts)if(!table||beats(x.m,table)){
+          if(x.m.ids.length===h.n){m=x.m;eligible=1;break;}
+          m=x.m;eligible++;
+        }
+        if(eligible>1||eligible===1&&table&&m.ids.length!==h.n){
+          const t={hand:h.cards,level:o.level,seat:p,counts,trick:table?{seat:owner,move:table}:null,step:o.step+turn,history,played,finish};
+          m=decideCore(t,rollPolicy).action.move;
+        }
+      }
+      if(m){
+        table=m;owner=p;
+        hs[p]=ctx.prepare(h.cards.filter(c=>!m.ids.includes(c.id)));counts[p]=hs[p].n;
+        played.push(...m.ids.map(id=>INDEX[id]));history.push({kind:'play',seat:p,type:m.type,size:m.ids.length,power:m.power});
+        if(!counts[p]){
+          finish.push(p);
+          if(finish.length===2&&sign(finish[0])===sign(p))return sign(p)*3;
+          if(finish.length===3)return sign(finish[0])*2;
+        }
+        do{p=(p+1)%4}while(!counts[p]);
+      }else{
+        if(!table)return null;
+        history.push({kind:'pass',seat:p});
+        do{p=(p+1)%4}while(p!==owner&&!counts[p]);
+        if(p===owner){
+          if(!counts[p]){
+            const mate=(p+2)%4;
+            if(counts[mate])p=mate;
+            else do{p=(p+1)%4}while(!counts[p]);
+          }
+          table=null;owner=-1;
+        }
+      }
+    }
+    return null;
+  }
+
+  function routeCandidate(o,rows,d){
+    const m=d.action.move;
+    if(m&&o.trick)return rows.find(x=>!x.move);
+    return rows.find(x=>x.move&&(!m||x.move.type!==m.type||x.move.power!==m.power||x.move.ids.length!==m.ids.length));
+  }
+  // Last to reply after an opponent leads. If their possible remaining
+  // hands fit a small exact enumeration, replay their choice from their own
+  // perspective. Mismatches keep some weight for different playing styles.
+  function routeGate(o,pool,history){
+    const owner=o.trick?.seat;
+    if(owner!==(o.seat+1)%4||!history[owner].last?.lead)return null;
+    const n=o.counts[owner],m=o.trick.move,record=o.history;
+    if(n<2||n>5||n+m.ids.length>10||record.length<3||record.at(-3).seat!==owner||
+       record.at(-3).kind!=='play'||record.at(-2).kind!=='pass'||record.at(-1).kind!=='pass')return null;
+    let size=1;
+    for(let i=1;i<=n;i++)size=size*(pool.length-i+1)/i;
+    if(size>100)return null;
+    const offered=m.ids.map(id=>INDEX[id]),counts=o.counts.slice();
+    counts[owner]+=offered.length;
+    const before={level:o.level,seat:owner,counts,finish:[],trick:null,step:o.step-3,played:o.played.slice(0,-offered.length),history:record.slice(0,-3)};
+    const key=move=>[move.type,move.power,...move.ids.map(id=>name(INDEX[id])).sort()].join('/');
+    const actual=key(m),keep=[];
+    let total=0,ready=0,fits=0,readyFits=0;
+    function walk(i){
+      if(keep.length===n){
+        const can=classify(keep,o.level).length>0;
+        const predicted=decideCore({...before,hand:sort(keep.concat(offered),o.level)},rollPolicy).action.move;
+        const fit=predicted&&key(predicted)===actual;
+        total++;ready+=+can;fits+=+fit;readyFits+=+(fit&&can);return;
+      }
+      for(let j=i;j<=pool.length-(n-keep.length);j++){
+        keep.push(pool[j]);walk(j+1);keep.pop();
+      }
+    }
+    walk(0);
+    if(fits<2||!readyFits)return null;
+    // Shrink the likelihood towards the prior. Avoid forcing a block on
+    // the basis of one improbable combination alone.
+    return {total,ready,fits,readyFits,risk:(readyFits+.1*(ready-readyFits))/(fits+.1*(total-fits))};
+  }
+  function routeForecast(o){
+    const pool=routePool(o);
+    if(!pool)return null;
+    const history=routeHistory(o);
+    if(!history)return null;
+    const ctx=routeHands(o.level),draw=routeDraw(o,pool),samples=[];
+    for(let k=0;k<64;k++){
+      const hands=draw().map(ctx.prepare);
+      samples.push({hands,evidence:routeEvidence(o,history,hands)});
+    }
+    const weight=routeWeights(samples);
+    return o.counts.map((n,p)=>{
+      if(p===o.seat)return null;
+      let out=0,flat=0;
+      for(let k=0;k<samples.length;k++){
+        if(samples[k].hands[p].finish){out+=weight[k];flat++}
+      }
+      return {out:out/weight.length,unweighted:flat/weight.length};
+    });
+  }
+
+
+  function routeDecision(o,W,d,rows,pool){
+    const alt=routeCandidate(o,rows,d);
+    if(!alt||alt.finish)return d;
+    const roots=[d.action.move,alt.move],draw=routeDraw(o,pool),ctx=routeHands(o.level);
+    const samples=[],limit=12;
+    const history=W.reverseRead?routeHistory(o):null;
+    for(let k=0;k<limit;k++){
+      const cards=draw(),hands=cards.map(ctx.prepare);
+      const evidence=history?routeEvidence(o,history,hands):0;
+      const scores=roots.map(m=>routePlay(o,m,hands,ctx));
+      if(scores.includes(null))return d;
+      samples.push({evidence,scores});
+    }
+    const weights=history?routeWeights(samples):samples.map(()=>1);
+    function tally(ws){
+      const stats=roots.map(()=>({head:0,win:0,loss:0,value:0}));
+      samples.forEach(({scores},k)=>scores.forEach((v,j)=>{
+        const w=ws?ws[k]:1,t=stats[j];t.head+=w*(v>0);t.win+=w*(v===3);t.loss+=w*(v===-3);t.value+=w*v;
+      }));
+      return stats;
+    }
+    const plain=tally(),stats=history?tally(weights):plain;
+    const [a,b]=stats;
+    const base=plain[1].head-plain[0].head>=limit/6&&plain[1].value-plain[0].value>=limit/3;
+    let prefer=base,why='',read=false;
+    let gate=null;
+    if(history){
+      // Only override paired rollouts when there is a material change of evidence.
+      const dh=b.head-a.head,dv=b.value-a.value,shift=dh-(plain[1].head-plain[0].head);
+      if(base&&shift<=-1.5&&(dv<=0||dh<.5)){prefer=false;read=true;why='结合此前的出牌和让牌重新估计，备选路线的优势不足，保留原打法。'}
+      if(!base&&shift>=1.5&&dh>=2.5&&dv>=8&&b.loss<=a.loss+1){
+        prefer=true;read=true;why='此前各家的应牌记录更支持第二条路线。'
+      }
+      if(!o.trick&&d.row.remainingTurns===1&&alt.remainingTurns===1&&
+        !bombTier(roots[0])&&!bombTier(roots[1])){
+        // Both orders empty in two actions. With similar head estimates, lead
+        // the group protected against every same-type reply instead of a loose single.
+        const p=roots.findIndex(m=>m.type==='pair'),q=roots.findIndex(m=>m.type==='single');
+        if(p>=0&&q>=0&&roots[q].power<roots[p].power&&o.counts[(o.seat+2)%4]>1&&
+            stats[p].head>=stats[q].head-.25&&stats[p].value>=stats[q].value-.5&&
+            !enumerate(pool,o.level).some(m=>m.type==='pair'&&beats(m,roots[p]))){
+          prefer=p===1;read=true;why='未见牌凑不出更大的对子。先争取连续领出，最后再出单张，同时防对方出炸。';
+        }
+      }
+      if(o.trick&&!roots[prefer?1:0]){
+        gate=routeGate(o,pool,history);
+        if(gate&&gate.risk>=.24&&gate.readyFits>=2){
+          prefer=!!roots[1];read=true;
+          why='把对方刚出的牌放回去重算，'+gate.fits+' 种余牌能复现这次领牌，其中 '+gate.readyFits+' 种能一手出完。现在是最后的拦截机会。';
+        }
+      }
+    }
+    const picked=prefer?alt:d.row;
+    const trace={sample:limit,prefer,weighted:!!history,base,stats,plain,choices:roots.map(describe),gate,read};
+    if(!prefer&&!read)return {...d,comparison:trace};
+    const rule=read?'reversePlan':'routePlan';
+    const reason='全桌余 '+(108-o.played.length)+' 张。比较'+describe(roots[0])+'和'+describe(roots[1])+'，选'+describe(picked.move)+'。'+why;
+    const teamPlan='在 '+limit+' 次抽样中，我方分别拿到 '+plain[0].head+' 次和 '+plain[1].head+' 次头游。'+(gate&&gate.risk>=.24&&gate.readyFits>=2?'抽样可能漏掉对方能直接走完的分配，优先采用逐种反推的拦截判断。':history?'按历史重新加权后约为 '+Math.round(100*a.head/limit)+'% 和 '+Math.round(100*b.head/limit)+'%。':'')+'仅用于比较本手。';
+    const nextPlan=picked.move?(picked.strategy?.finishMove?'若拿到牌权，可用'+picked.strategy.finishMove+'收尾。':'预计余下约 '+picked.remainingTurns+' 手，根据下一轮应牌再决定是否接力。'):'暂时不接，留住控制牌，观察下一家能否接走。';
+    return {action:picked.move?{kind:'play',move:picked.move,seat:o.seat}:{kind:'pass',seat:o.seat},comparison:trace,rule,reason,row:{...picked,strategy:{...picked.strategy,teamPlan,nextPlan}}};
+  }
+
+  function decide(o,W=WEIGHTS){
+    const pool=W.routeSearch&&W.teamLead>0&&W.feed>0&&routePool(o);
+    if(!pool)return decideCore(o,W);
+    const rows=analyse(o,weightsFor(o,W)),d=decideCore(o,W,rows);
+    if(rows.length<2||d.row.finish||['finish','twoStep','clearLine','coverMate','closeBlock','backstop','cutOff'].includes(d.rule))return d;
+    return routeDecision(o,W,d,rows,pool);
+  }
+
+
   function explainChoice(before,action) {
     const o=observe(before,action.seat??before.turn),all=analyse(o);
     const chosen=action.kind==='pass'?all.find(x=>!x.move):all.find(x=>x.move?.key===action.move.key);
@@ -2044,7 +2364,7 @@
     return importRecord({...parent,id,created:new Date().toISOString(),start:rotateStart(parent.start,seat),events,notes:{},branchOf:parent.id,
       perspective:{rootId:parent.perspective?.rootId||parent.id,offset:((parent.perspective?.offset||0)+seat)%4,atStep:step}});
   }
-  const API={readSeats,VERSION,STRATEGY_VERSION,WEIGHTS,LEGACY_WEIGHTS_V4,objectiveOf,weightsFor,initialWithTribute,displayIds,SUITS,SYMBOLS,RANKS,TYPES,INDEX,deck,random,deal,makeStart,initial,sort,wild,power,name,rankName,enumerate,findStraightFlushes,classify,beats,legalMove,responses,bombTier,describe,apply,observe,structure,analyse,decide,choose,explainChoice,replay,importRecord,decisionTrace,clone,rotateRecord,sourceStart};
+  const API={routeForecast,readSeats,VERSION,STRATEGY_VERSION,WEIGHTS,LEGACY_WEIGHTS_V4,objectiveOf,weightsFor,initialWithTribute,displayIds,SUITS,SYMBOLS,RANKS,TYPES,INDEX,deck,random,deal,makeStart,initial,sort,wild,power,name,rankName,enumerate,findStraightFlushes,classify,beats,legalMove,responses,bombTier,describe,apply,observe,structure,analyse,decide,choose,explainChoice,replay,importRecord,decisionTrace,clone,rotateRecord,sourceStart};
   if(typeof module!=='undefined'&&module.exports)module.exports=API;
   root.Guandan=API;
 })(typeof globalThis!=='undefined'?globalThis:this);

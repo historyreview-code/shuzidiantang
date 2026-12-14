@@ -107,7 +107,7 @@ ${rhythm}${you}`;
  async function refresh(){
   if(location.protocol==='file:'){
    const p=data.personal,card=document.querySelector('[data-usage-card]');
-   if(card)card.innerHTML='<div class="usage-title">本机试玩 · 电脑策略 9.0</div><div class="usage-you">今日 '+num(p.todayGames)+' 局 · 累计 '+num(p.games)+' 局 · 胜 '+num(p.wins)+' 局</div>';
+   if(card)card.innerHTML='<div class="usage-title">本机试玩 · 电脑策略 9.2</div><div class="usage-you">今日 '+num(p.todayGames)+' 局 · 累计 '+num(p.games)+' 局 · 胜 '+num(p.wins)+' 局</div>';
    return;
   }
   for(const [key,event]of Object.entries(data.events).filter(([,x])=>!x.sent).slice(-3))send(key,event);
