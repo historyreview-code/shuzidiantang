@@ -1,10 +1,9 @@
 import G from './engine.mjs';
 import E from './experience.mjs';
-import {modelGate} from './model-gate.mjs';
 import {ReviewError} from './review-context.mjs';
-import {sha,readBody,sameOrigin,randomId} from './review-service.mjs';
+import {readBody,sameOrigin} from './review-service.mjs';
 import {STRATEGY_POLICY,STRATEGY_POLICY_VERSION} from './strategy-policy.mjs';
-export const BATTLE_VERSION='guandan-battle-v9.0-local';
+export const BATTLE_VERSION='guandan-battle-'+G.STRATEGY_VERSION.replace(/^team-plan-/,'')+'-local';
 export const BATTLE_MODEL='MiniMax-M3.1-Flash',BATTLE_ENDPOINT='https://api.minimaxi.com/v1/chat/completions';
 const names=['你','下家','搭档','上家'];
 const describe=m=>m?{type:G.describe(m),cards:m.ids.map(id=>G.name(G.INDEX[id])),assignments:m.assign.map(a=>`${G.name(G.INDEX[a.id])}作为${G.SYMBOLS[a.s]}${G.rankName(a.r)}`)}:{type:'过牌',cards:[],assignments:[]};
@@ -46,20 +45,16 @@ export function decideLocally(prepared){
 export async function callBattle(prepared,env,fetcher=fetch){
  return decideLocally(prepared);
 }
-export async function handleBattle(request,env,{repository,fetcher=fetch}={}){
+export async function handleBattle(request,env={}){
  const json=(value,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'no-store'}});
  try{
-  if(request.method==='GET')return json({configured:!!env.MINIMAX_API_KEY&&!!repository,model:env.MINIMAX_BATTLE_MODEL||BATTLE_MODEL,version:BATTLE_VERSION});
+  if(request.method==='GET')return json({configured:!!env.MINIMAX_API_KEY,model:'本地策略 '+G.STRATEGY_VERSION,source:'rules',version:BATTLE_VERSION});
   if(request.method!=='POST')return json({error:'不支持此方法。'},405);
   if(!sameOrigin(request,env))throw new ReviewError('请从本站开始对战。',403);
-  if(!env.MINIMAX_API_KEY||!repository)throw new ReviewError('AI 对战尚未就绪。',503);
-  const prepared=prepareBattle(await readBody(request)),key='battle:'+await sha(JSON.stringify({model:env.MINIMAX_BATTLE_MODEL||BATTLE_MODEL,effort:env.MINIMAX_BATTLE_EFFORT||'medium',context:prepared.context}));
-  const existing=await repository.get(key);if(existing?.status==='done')return json({...JSON.parse(existing.payload),cached:true});
-  const nonce=randomId(),now=Date.now(),day=new Date(now+8*3600000).toISOString().slice(0,10);
-  const claim=await repository.reserve({key,nonce,now,day,visitor:'battle',cap:null});
-  if(claim==='cached'){const saved=await repository.get(key);return json({...JSON.parse(saved.payload),cached:true});}
-  if(claim!=='reserved')throw new ReviewError('这个局面的 AI 决策仍在生成。',409);
-  try{const result={...await callBattle(prepared,env,fetcher),version:BATTLE_VERSION,step:prepared.state.step,createdAt:new Date().toISOString()};await repository.complete(key,nonce,result);return json({...result,cached:false});}
-  catch(error){await repository.fail(key,nonce);throw error;}
+  if(!env.MINIMAX_API_KEY)throw new ReviewError('AI 对战尚未就绪。',503);
+  // 规则决策只用当前牌局，无需把每一步读写到共享的点评缓存。
+  const prepared=prepareBattle(await readBody(request));
+  const result=decideLocally(prepared);
+  return json({...result,version:BATTLE_VERSION,step:prepared.state.step,createdAt:new Date().toISOString(),cached:false});
  }catch(error){return json({error:error instanceof ReviewError?error.message:'AI 对战暂不可用。',code:error instanceof ReviewError?'BATTLE_REQUEST':`BATTLE_${['ReferenceError','TypeError','PagesBlobError','MissingEnvironmentError'].includes(error?.name)?error.name:'SERVICE'}`},error instanceof ReviewError?error.status:503);}
 }
