@@ -63,7 +63,8 @@
  // ---- 牌桌状态：全站匿名统计（公开接口）+ 本机个人战绩 ----
  const num=v=>Number.isFinite(+v)?+v:0;
  const fmt=v=>num(v).toLocaleString('zh-CN');
- let statsCache=null,statsAt=0,fetching=null;
+ function clockOf(v){try{const d=new Date(v);return Number.isFinite(d.getTime())?String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'):'';}catch{return '';}}
+ let statsCache=null,statsAt=0,fetching=null;const STATS_CACHE_MS=5*60*1000;
  function barsHTML(hours){
   const list=Array.isArray(hours)?hours.map(num):[];
   const max=Math.max(1,...list);
@@ -79,7 +80,7 @@
    if(x){
     const t=num(x.todayStarted);
     line.textContent=(t>0?`今日 ${fmt(t)} 局 · `:'')+`累计 ${fmt(x.started)} 局`;
-    line.title='全站匿名统计（设备数不等于人数），约一分钟更新';
+    line.title='全站匿名统计（设备数不等于人数），每30分钟生成一次快照';
    }else line.textContent='';
   }
   const card=document.querySelector('[data-usage-card]');
@@ -87,13 +88,14 @@
    const p=data.personal||{};
    const rate=p.games>0?Math.round(p.wins/p.games*100):0;
    const you=p.games>0?`<div class="usage-you"><span>你</span>${p.todayGames>0?`今天第 ${fmt(p.todayGames)} 局 · `:''}共 ${fmt(p.games)} 局 · 胜率 ${rate}% · 双上 ${fmt(p.dbl)} 次</div>`:'';
+   const updated=clockOf(x.asOf);
    const t=num(x.todayStarted);
    const row=t>0
     ?`<div class="usage-row"><b>${fmt(t)}</b><span>今日局数</span><b>${fmt(x.started)}</b><span>累计局数</span><b>${fmt(x.todayPlayers)}</b><span>今日设备</span></div>`
     :`<div class="usage-row"><b>${fmt(x.started)}</b><span>累计局数</span></div>`;
    const rhythm=t>0
-    ?`<div class="usage-bars" aria-hidden="true">${barsHTML(x.hourlyFinished)}</div><p class="subtle">今日每小时结束局数 · 设备数不等于真人数 · 约一分钟更新</p>`
-    :`<p class="subtle">今天还没有对局 · 设备数不等于真人数 · 约一分钟更新</p>`;
+    ?`<div class="usage-bars" aria-hidden="true">${barsHTML(x.hourlyFinished)}</div><p class="subtle">今日每小时结束局数 · 设备数不等于真人数 · 每30分钟更新${updated?'（更新于 '+updated+'）':''}</p>`
+    :`<p class="subtle">今天还没有对局 · 设备数不等于真人数 · 每30分钟更新${updated?'（更新于 '+updated+'）':''}</p>`;
    card.innerHTML=`<div class="usage-title">牌桌状态</div>
 ${row}
 ${rhythm}${you}`;
@@ -101,7 +103,7 @@ ${rhythm}${you}`;
   const old=document.querySelector('[data-usage-stats]');
   if(old&&old.isConnected&&x){
    const extra=(x.win||x.loss)?` · 胜 ${fmt(x.win)} / 负 ${fmt(x.loss)}${x.doubleUp?` · 双上 ${fmt(x.doubleUp)}`:''}`:'';
-   old.textContent=`${x.partial?'至少 ':''}${fmt(x.players)} 个参与设备 · 开始 ${fmt(x.started)} 局 · 完成 ${fmt(x.finished)} 局${extra}。自新版上线起统计，约一分钟更新；设备数不等于真人数。`;
+   old.textContent=`${x.partial?'至少 ':''}${fmt(x.players)} 个参与设备 · 开始 ${fmt(x.started)} 局 · 完成 ${fmt(x.finished)} 局${extra}。自新版上线起统计，每30分钟更新；设备数不等于真人数。`;
   }
  }
  async function refresh(){
@@ -112,11 +114,11 @@ ${rhythm}${you}`;
   }
   for(const [key,event]of Object.entries(data.events).filter(([,x])=>!x.sent).slice(-3))send(key,event);
   if(statsCache)paint(statsCache);
-  if(statsCache&&Date.now()-statsAt<60000)return;
+  if(statsCache&&Date.now()-statsAt<STATS_CACHE_MS)return;
   if(fetching)return fetching;
   fetching=(async()=>{
    try{
-    const r=await fetch(base+'/metrics',{signal:AbortSignal.timeout(5000)});
+    const r=await fetch(base+'/metrics',{signal:AbortSignal.timeout(20000)});
     const x=await r.json();
     if(!r.ok||!x||typeof x.started!=='number')throw Error();
     statsCache=x;statsAt=Date.now();paint(x);
@@ -129,7 +131,5 @@ ${rhythm}${you}`;
  }
  installErrorHooks();
  root.GuandanMetrics={track,result,error,refresh};
- if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{refresh().catch(()=>{});},{once:true});
- else setTimeout(()=>{refresh().catch(()=>{});},0);
- setInterval(()=>{refresh().catch(()=>{});},60000);
+ // 统计只在玩家打开菜单/统计面板时读取（见 app.js 的 settingsModal）；不再轮询。
 })(globalThis);

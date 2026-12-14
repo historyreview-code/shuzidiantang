@@ -1,0 +1,29 @@
+name: guandan-metrics-snapshot
+
+# 每 30 分钟检查一次共享统计快照。接口自身会判断快照是否过期，
+# 只有过期才重算；这里负责在没有玩家打开统计面板时也把快照热起来。
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: guandan-metrics-snapshot
+  cancel-in-progress: true
+
+jobs:
+  warm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Refresh stale shared snapshot
+        run: |
+          code=$(curl -sS -o /tmp/metrics.json -w '%{http_code}' --max-time 90 'https://shuzidiantang.com/api/guandan/metrics?refresh=1' || true)
+          echo "HTTP ${code:-000}"
+          head -c 400 /tmp/metrics.json 2>/dev/null || true
+          echo
+          if [ "${code:-000}" != "200" ]; then
+            echo "metrics endpoint not ready (${code:-000}); skip this run"
+          fi

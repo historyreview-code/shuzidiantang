@@ -3,8 +3,13 @@ const KINDS=new Set(['started','finished','result','error']);
 const num=v=>Number.isFinite(+v)?Math.max(0,Math.min(86400,+v)):0;
 const txt=(v,n)=>String(v??'').replace(/[\u0000-\u001f]/g,' ').slice(0,n);
 const SITE_OFFSET_MS=8*3600*1000; // 统计按北京时间切天/切小时
-export function createMetricsRepository(store,{now=Date.now,ttl=60000}={}){
- let cached=null,pending=null;
+const SNAPSHOT_KEY='snapshot/latest.json';
+const SNAPSHOT_EVERY_MS=30*60*1000;
+// 定时预热每 30 分钟触发一次；留出余量，避免秒级偏差或上一轮刷新落在整点之后而错过整点。
+const SNAPSHOT_FORCE_MS=20*60*1000;
+const SNAPSHOT_READ_MS=60*1000;
+export function createMetricsRepository(store,{now=Date.now,ttl=60000,snapshotTtlMs=SNAPSHOT_EVERY_MS,snapshotForceMs=SNAPSHOT_FORCE_MS,snapshotReadMs=SNAPSHOT_READ_MS}={}){
+ let cached=null,pending=null,snapshotCached=null,snapshotPending=null;
  async function count(prefix){let c=0,cursor;for(let page=0;page<100;page++){const r=await store.list({prefix,cursor,limit:1000,paginate:false});c+=r.blobs.length;if(!r.cursor)return {count:c,partial:false};cursor=r.cursor;}return {count:c,partial:true};}
  // 本日设备：直接按当日 start/finish 的键去重取设备段，今天之前的记录也能回填，不依赖额外写入。
  async function distinctDevices(prefixes){const seen=new Set();let partial=false;for(const prefix of prefixes){let cursor;for(let page=0;page<100;page++){const r=await store.list({prefix,cursor,limit:1000,paginate:false});for(const blob of r.blobs){const device=String(blob.key||'').split('/')[3];if(device)seen.add(device);}if(!r.cursor)break;cursor=r.cursor;if(page===99)partial=true;}}return {count:seen.size,partial};}
@@ -22,7 +27,7 @@ export function createMetricsRepository(store,{now=Date.now,ttl=60000}={}){
  }
  async function dayPut(day,kind,x){await store.setJSON(`day/${day}/${kind}/${x.device}/${x.game}`,{});}
  async function hourPut(day,hour,kind,x){await store.setJSON(`hour/${day}/${hour}/${kind}/${x.device}/${x.game}`,{});}
- return {
+ const repository = {
   async record(x){
    const {day,hour}=buckets();
    const src=srcOf(x.src);
@@ -98,16 +103,63 @@ export function createMetricsRepository(store,{now=Date.now,ttl=60000}={}){
       hourlyFinished:results.slice(15).map(x=>x.count),
       partial,
       asOf:new Date(now()).toISOString(),
-      definition:'参与设备数按当前浏览器匿名标识去重；本日设备数为北京时间当日有开局/完成记录的去重设备数；今日新增=当日首次出现的设备（自 2026-11-05 按天埋点起统计，此前活跃过的设备可能被计为新增），今日回访=当日活跃且此前已出现过；d1Retention=昨日新增设备中今日仍活跃的百分比；bySourceToday 按事件携带的 from 渠道标签统计；完成局数仅统计新版上线后的完整实战；胜负与双上统计自埋点版上线起；今日与小时分布按北京时间切分，非实名人数，数据可能延迟一分钟。'
+      definition:'参与设备数按当前浏览器匿名标识去重；本日设备数为北京时间当日有开局/完成记录的去重设备数；今日新增=当日首次出现的设备（自 2026-11-05 按天埋点起统计，此前活跃过的设备可能被计为新增），今日回访=当日活跃且此前已出现过；d1Retention=昨日新增设备中今日仍活跃的百分比；bySourceToday 按事件携带的 from 渠道标签统计；完成局数仅统计新版上线后的完整实战；胜负与双上统计自埋点版上线起；今日与小时分布按北京时间切分，非实名人数；统计为每30分钟生成的共享快照，数据可能延迟约30分钟。'
     };
     cached={until:now()+ttl,value};return value;
    })();
    try{return await pending;}finally{pending=null;}
   }
  };
+ async function readSnapshot(){
+  const stored=await store.get(SNAPSHOT_KEY,{type:'json',consistency:'strong'});
+  return stored&&stored.value&&Number.isFinite(stored.value.started)?stored:null;
+ }
+ async function saveSnapshot(value,generatedAt){
+  try{
+   await store.setJSON(SNAPSHOT_KEY,{schema:1,generatedAt:new Date(generatedAt).toISOString(),value},{cacheControl:'public, max-age=60'});
+  }catch(error){
+   console.error('guandan_metrics_snapshot_write_failed',error?.code||error?.message||'');
+  }
+ }
+ async function refreshSnapshot(){
+  if(snapshotPending)return snapshotPending;
+  snapshotPending=(async()=>{
+   const value=await repository.stats();
+   const generated=now();
+   const saved={...value,asOf:new Date(generated).toISOString()};
+   await saveSnapshot(saved,generated);
+   snapshotCached={value:saved,readAt:generated};
+   return saved;
+  })();
+  try{return await snapshotPending;}finally{snapshotPending=null;}
+ }
+ async function snapshot({force=false,background=null}={}){
+  if(!force&&snapshotCached&&now()-snapshotCached.readAt<snapshotReadMs)return snapshotCached.value;
+  const stored=await readSnapshot();
+  const storedAt=stored?Date.parse(stored.generatedAt):NaN;
+  const fresh=stored&&Number.isFinite(storedAt)&&now()-storedAt<(force?snapshotForceMs:snapshotTtlMs)&&stored.value.day===buckets().day;
+  if(fresh){
+   snapshotCached={value:stored.value,readAt:now()};
+   return stored.value;
+  }
+  // 换日时当日口径必须立即正确，启动一次同步重算；同一天内的过期快照则先返回旧值，
+  // 用 waitUntil 在后台重算，避免冷读把客户端 5/9 秒超时拖死。
+  const dayChanged=stored&&stored.value.day!==buckets().day;
+  if(stored&&!dayChanged&&typeof background==='function'){
+   if(!snapshotPending)background(refreshSnapshot().catch(()=>{}));
+   return stored.value;
+  }
+  return refreshSnapshot();
+ }
+ repository.snapshot=snapshot;
+ return repository;
 }
-export async function handleMetrics(request,{repository,env={}}){const json=(x,status=200)=>Response.json(x,{status,headers:{'Cache-Control':'no-store'}});try{
- if(request.method==='GET')return json(await repository.stats());
+export async function handleMetrics(request,{repository,env={},waitUntil}={}){const json=(x,status=200,headers={})=>Response.json(x,{status,headers:{'Cache-Control':'no-store',...headers}});try{
+ if(request.method==='GET'){
+  const refresh=new URL(request.url).searchParams.get('refresh')==='1';
+  const data=await repository.snapshot({force:refresh,background:typeof waitUntil==='function'?waitUntil:null});
+  return json(data,200,refresh?{}:{'Cache-Control':'public, max-age=60, s-maxage=300, stale-while-revalidate=60'});
+ }
  if(request.method!=='POST')return json({error:'不支持此方法。'},405);
  if(!sameOrigin(request,env))return json({error:'请从本站发起。'},403);
  const x=await readBody(request,4096);
