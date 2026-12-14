@@ -123,6 +123,20 @@ test('同一天内的过期快照先用旧值响应，再通过 waitUntil 后台
   assert.equal((await second.json()).asOf, new Date(current).toISOString(), '后台刷新完成后应读到新快照');
 });
 
+test('内存缓存跨日也不复用前一天的快照', async () => {
+  let current = Date.UTC(2026, 11, 14, 15, 59, 30); // 2026-12-14 23:59:30 北京时间
+  const store = makeStore(seeded());
+  const repository = createMetricsRepository(store, {now: () => current, ttl: 0});
+  const before = await repository.snapshot();
+  assert.equal(before.day, '2026-12-14');
+  const lists = store.listCalls;
+
+  current += 40 * 1000; // 2026-12-15 00:00:10，仍在 60 秒内存缓存窗口内
+  const after = await repository.snapshot();
+  assert.equal(after.day, '2026-12-15');
+  assert.ok(store.listCalls > lists, '换日后不能直接命中前一天的实例缓存');
+});
+
 test('跨过北京时间零点后，即使不足 30 分钟也重算当日口径', async () => {
   let current = Date.UTC(2026, 11, 14, 15, 50, 0); // 2026-12-14 23:50 北京时间
   const store = makeStore(seeded());

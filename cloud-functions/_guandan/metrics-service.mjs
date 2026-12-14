@@ -134,7 +134,7 @@ export function createMetricsRepository(store,{now=Date.now,ttl=60000,snapshotTt
   try{return await snapshotPending;}finally{snapshotPending=null;}
  }
  async function snapshot({force=false,background=null}={}){
-  if(!force&&snapshotCached&&now()-snapshotCached.readAt<snapshotReadMs)return snapshotCached.value;
+  if(!force&&snapshotCached&&snapshotCached.value.day===buckets().day&&now()-snapshotCached.readAt<snapshotReadMs)return snapshotCached.value;
   const stored=await readSnapshot();
   const storedAt=stored?Date.parse(stored.generatedAt):NaN;
   const fresh=stored&&Number.isFinite(storedAt)&&now()-storedAt<(force?snapshotForceMs:snapshotTtlMs)&&stored.value.day===buckets().day;
