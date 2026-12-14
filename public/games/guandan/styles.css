@@ -172,13 +172,11 @@ body:before{opacity:.14}.topbar{border:0}.brandmark{background:linear-gradient(1
   .game-panel .felt{min-height:clamp(202px,30svh,272px);grid-template-rows:auto minmax(78px,auto) auto;padding:11px 6px;gap:6px 3px;grid-template-columns:61px minmax(0,1fr) 61px}
   .game-panel .seat .action-label{font-size:11px}
   .game-panel .seat .seat-name{font-size:14px}
-  .game-panel .seat .seat-name>span:not(.partner-inline){display:none}
+  .game-panel .seat .seat-name>span{display:none}
   .game-panel .seat .count{font-size:11px}
   .game-panel .seat .count b{font-size:21px}
   .game-panel .seat.north,.game-panel .seat.south{row-gap:1px}
   .game-panel .seat.north .seat-name{display:flex;align-items:center;gap:7px}
-  .game-panel .seat.north .seat-name .partner-inline{display:flex;margin:0;gap:3px}
-  .game-panel .seat.north .partner-inline .seg{font-size:11px;min-height:26px;padding-inline:9px}
   .game-panel .seat.south .lead-badge{position:static;transform:none;grid-column:3;grid-row:1;font-size:10px}
   .game-panel .table-center{min-width:0;max-width:100%;padding:0}
   .game-panel .trick-caption{font-size:12px;margin-bottom:5px}
@@ -331,3 +329,8 @@ body:before{opacity:.14}.topbar{border:0}.brandmark{background:linear-gradient(1
   .game-panel .play-dock .declaration{min-height:18px;font-size:12px}
   .game-panel .play-buttons>.button,.game-panel .play-dock.arranging>.button{min-height:36px;padding:5px 7px}
 }
+
+.game-panel .hand-order-toolbar .review-team{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding-inline:8px;border-radius:9px;color:#d6edea;background:#183741;cursor:pointer;font-size:13px;white-space:nowrap}
+.game-panel .review-team input{margin:0;accent-color:#8febcc;width:17px;height:17px}
+.game-panel .review-team:has(:checked){color:#ffdf9b;background:#463718}
+@media(max-width:370px){.game-panel .hand-order-toolbar .review-team{padding-inline:4px;gap:4px;font-size:12px}}

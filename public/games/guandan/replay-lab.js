@@ -20,8 +20,11 @@
   .counts span{background:#092538ab;padding:5px 0;border-radius:8px;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#ffddc3;border:1px solid transparent}
   .counts .ally{color:#a4eedb}.counts .turn{border-color:#f3d491;background:#173a3d}
   .board strong{display:block;font-size:16px;line-height:1.6}.board .faces{font-size:15px;letter-spacing:1px;color:#ffedc4;overflow-wrap:anywhere}
-  .handTitle{margin:13px 0 11px}.handTitle label{color:#adc6dc;font-size:13px;display:flex;align-items:center;gap:5px}
-  input[type=checkbox]{width:17px;height:17px;margin:0;accent-color:#84e1c5}
+  .handTitle{margin:8px 0}
+  .control{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:10px 0 2px;background:#071220;border-radius:12px;padding:3px}
+  .control button{color:#bbccdd;font-size:13px;line-height:1.35;border:1px solid transparent;background:transparent;padding:6px 2px}
+  .control button[aria-pressed=true]{background:#185448;color:#dcfff4;border-color:#65dabc;font-weight:650}
+  @media(max-width:350px),(orientation:landscape) and (max-height:510px){.control{margin:5px 0}.control button{min-height:33px;font-size:12px}}
   .hand{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:9px 5px;margin-bottom:10px}
   .card{height:clamp(46px,7.5dvh,67px);padding:0;min-width:0;border-radius:6px;border:1px solid #dee7f0;background:#f8fbff;box-shadow:0 2px #86a4bc;color:#192d42;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;font:700 clamp(17px,5.5vw,24px)/1 Georgia,serif;touch-action:none}
   .red{color:#c51839}.wild{background:#ffecb6}.wild:after{content:'配';position:absolute;top:0;right:0;font:9px/1.2 system-ui;background:#eadbff;color:#593989}
@@ -47,7 +50,7 @@
   function label(a,level){
     return esc(short(a)+(a.move?'　'+faces(a.move,level):''));
   }
-  function open({states,events,step=0,hero=0,onClose}){
+  function open({states,events,step=0,hero=0,team=false,onClose}){
     if(!events.length||!states[step]||states[step].over||!events[step])return false;
     const host=document.createElement('div');host.id='gd-retry';
     const shadow=host.attachShadow({mode:'open'});
@@ -57,7 +60,7 @@
     const name=p=>['你','下家','搭档','上家'][(p-hero+4)%4];
     const previousOverflow=document.documentElement.style.overflow;
     document.documentElement.style.overflow='hidden';
-    let snaps=[],line=[],at=0,choice='',selected=new Set(),manual=false,drag=null,done=false;
+    let snaps=[],line=[],at=0,choice='',selected=new Set(),control=team?'team':'seat',drag=null,done=false;
     const state=()=>snaps[at];
     const desc=s=>!s.over?'尚未结束':(s.result.team===hero%2?'我方胜':'对方胜')+(s.result.doubleDown?' · 双上':'')+' · 头游是'+name(s.finish[0]);
     function start(i){
@@ -72,9 +75,10 @@
       line.push({seat:s.turn,kind:a.kind,...(a.kind==='play'?{move:next.lastActions[s.turn].move}:{}),byHand});
       at++;clear();
     }
+    // 每条线路都从指定的原局动作开始。之后，按真实座位奇偶确定搭档，跳过已出完的座位。
+    const controlled=p=>control==='all'||(control==='team'?p%2===hero%2:p===events[step].seat);
     function advance(full=false){
-      const control=events[step].seat;
-      while(!state().over && (full||(!manual && state().turn!==control))){
+      while(!state().over && (full||!controlled(state().turn))){
         const s=state();
         play(G.choose(s),false);
       }
@@ -82,11 +86,8 @@
     }
     function moveAt(offset){
       if(offset<0&&at===0||offset>0&&at===line.length)return;
-      at+=offset;
-      if(!manual){
-        if(offset<0)while(at>0&&!line[at].byHand)at--;
-        else while(at<line.length&&!line[at].byHand)at++;
-      }
+      // 切换控制范围后也能回到新接管的座位，不依赖当时是谁出的牌。
+      do {at+=offset} while(at>0&&at<line.length&&!controlled(state().turn));
       clear();render();
     }
     function card(c,s){
@@ -131,13 +132,18 @@
           return `<span class="${k%2?'':'ally'} ${who===p&&!s.over?'turn':''}">${name(p)} ${s.hands[p].length||'已出完'}</span>`;
         }).join('')}</div>
         ${s.over?`<strong>试打 · ${desc(s)}</strong><div>原局 · ${desc(states.at(-1))}</div>`:s.trick?`<strong>${name(s.trick.seat)}出了${G.describe(s.trick.move)}</strong><div class="faces">${faces(s.trick.move,lv)}</div>`:`<strong>${name(who)}领出</strong>`}</div></div>
-        <div>${!s.over?`<div class="handTitle"><b>${name(who)}的手牌 · ${s.hands[who].length} 张</b><label><input id="manual" type="checkbox" ${manual?'checked':''}>逐家手动</label></div>
+        <div>${!s.over?`<div class="control" role="group" aria-label="试打控制座位">
+          <button data-control="seat" aria-pressed="${control==='seat'}">${first.seat===hero?'只控自己':'只控'+name(first.seat)}</button>
+          <button data-control="team" id="team" aria-pressed="${control==='team'}">我和搭档</button>
+          <button data-control="all" id="manual" aria-pressed="${control==='all'}">逐家手动</button>
+        </div>
+        <div class="handTitle" aria-live="polite"><b>${name(who)}的手牌 · ${s.hands[who].length} 张</b></div>
         <div class="hand">${G.sort(s.hands[who],lv).map(c=>card(c,s)).join('')}</div>
         <div class="status"><select id="decl" aria-label="选择配牌方式" hidden></select><span id="note" aria-live="polite"></span></div>
         <div class="ops"><button id="clear">清空</button><button id="hint">试出</button><button id="pass" ${s.trick?'':'disabled'}>过牌</button><button id="play" class="primary" disabled>出牌</button></div>`:
         `<div class="result">试打结束</div><div>试打名次　${s.finish.map(name).join(' → ')}</div><div>原局名次　${states.at(-1).finish.map(name).join(' → ')||'未完局'}</div>`}
         <div class="undo"><button id="undo" ${at?'':'disabled'}>上一步</button><button id="redo" ${at<line.length?'':'disabled'}>下一步</button><button id="reset">重试本手</button>${!s.over?'<button class="gold" id="finish">推演到底</button>':''}</div></div>
-        <div class="fine">${manual?'按牌桌顺序为每家选牌。':'你负责'+(first.seat===hero?'自己的牌':name(first.seat)+'的牌')+'，其余座位由电脑重新应对。'}试打不改原局与战绩。</div>
+        <div class="fine">${control==='all'?'按牌桌顺序为每家选牌。':control==='team'?(!at&&first.seat%2!==hero%2?'先改打所选对手这手牌，之后由你控制自己和搭档。':'你控制自己和搭档，电脑负责两位对手。'):'你负责'+(first.seat===hero?'自己的牌':name(first.seat)+'的牌')+'，其余座位由电脑重新应对。'}试打不改原局与战绩。</div>
         ${at?`<div class="trail">${line.slice(0,at).map((a,i)=>`<div class="${a.byHand?'mine':''}">${step+i+1}　${name(a.seat)}　${label(a,lv)}</div>`).join('')}</div>`:''}`;
       if($('.trail'))$('.trail').scrollTop=$('.trail').scrollHeight;
       $('#jump').onchange=e=>start(Number(e.target.value));
@@ -147,7 +153,14 @@
       $('#undo').onclick=()=>moveAt(-1);
       $('#redo').onclick=()=>moveAt(1);
       if(s.over)return;
-      $('#manual').onchange=e=>{manual=e.target.checked;if(!manual&&s.turn!==first.seat)advance();else $('.fine').textContent=manual?'按牌桌顺序为每家选牌。试打不改原局与战绩。':'你负责'+(first.seat===hero?'自己的牌':name(first.seat)+'的牌')+'，其余座位由电脑重新应对。试打不改原局与战绩。'};
+      shadow.querySelectorAll('[data-control]').forEach(b=>b.onclick=()=>{
+        if(control===b.dataset.control)return;
+        control=b.dataset.control;
+        // 跳转选中的第一手始终由用户改打。切走当前座位时，绝不提交未确认的选牌。
+        if(at>0&&!controlled(who)){clear();advance()}
+        else render();
+        $('[data-control="'+control+'"]')?.focus({preventScroll:true});
+      });
       $('#decl').onchange=e=>{choice=e.target.value;paint()};
       $('#clear').onclick=()=>{clear();paint()};
       $('#hint').onclick=()=>{
@@ -202,7 +215,7 @@
     }
     panel.addEventListener('close',()=>{
       if(done)return;
-      done=true;document.documentElement.style.overflow=previousOverflow;host.remove();onClose?.();
+      done=true;document.documentElement.style.overflow=previousOverflow;host.remove();onClose?.(control);
     });
     for(const type of ['click','change','pointerdown','pointermove','pointerup','keydown'])panel.addEventListener(type,e=>e.stopPropagation());
     try{start(step);panel.showModal();return true}
